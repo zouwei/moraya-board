@@ -18,6 +18,7 @@ export default defineConfig({
     'src/render.ts',
     'src/history.ts',
     'src/store.ts',
+    'src/markdown.ts',
   ],
   format: ['esm'],
   dts: true,

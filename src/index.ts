@@ -62,6 +62,8 @@ export {
 
 export { type ApplyOptions, BoardStore } from './store'
 
+export { elementsFromMarkdown, formulasFromMarkdown } from './markdown'
+
 export {
   katexStrict,
   renderFormulaHtml,
