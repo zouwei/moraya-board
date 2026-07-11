@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 zouwei
+
+/**
+ * @moraya/board — teaching whiteboard core.
+ *
+ * Public API surface. Breaking-change definition: removing or renaming any
+ * exported symbol below, or changing the `.mboard.svg` payload format
+ * incompatibly, is a breaking change (same contract style as @moraya/core).
+ */
+
+export {
+  SCENE_TYPE,
+  SCENE_VERSION,
+  type BoardAppState,
+  type BoardElement,
+  type BoardElementBase,
+  type BoardElementType,
+  type BoardScene,
+  type FormulaElement,
+  type ImageElement,
+  type ShapeElement,
+  type ShapeKind,
+  type StrokeElement,
+  type TextElement,
+} from './types'
+
+export {
+  DEFAULT_CANVAS,
+  createEmptyScene,
+  extractMarkdown,
+  isBoardScene,
+} from './scene'
+
+export {
+  katexStrict,
+  renderFormulaHtml,
+  type RenderFormulaOptions,
+} from './formula'
+
+export {
+  PAYLOAD_MIME,
+  decodeScenePayload,
+  encodeScenePayload,
+  extractSceneFromSvg,
+  sceneMetadataBlock,
+} from './payload'

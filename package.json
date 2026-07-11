@@ -1,0 +1,71 @@
+{
+  "name": "@moraya/board",
+  "version": "0.1.0",
+  "description": "Teaching whiteboard core for the Moraya ecosystem. Scene-graph model, KaTeX+mhchem formula elements, freehand strokes, and self-contained *.mboard.svg serialization (scene JSON embedded in SVG metadata). Pure ESM, host-agnostic, framework-free.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "private": true,
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    },
+    "./types": {
+      "import": "./dist/types.js",
+      "types": "./dist/types.d.ts"
+    },
+    "./scene": {
+      "import": "./dist/scene.js",
+      "types": "./dist/scene.d.ts"
+    },
+    "./formula": {
+      "import": "./dist/formula.js",
+      "types": "./dist/formula.d.ts"
+    },
+    "./payload": {
+      "import": "./dist/payload.js",
+      "types": "./dist/payload.d.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zouwei/moraya-board.git"
+  },
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "peerDependencies": {
+    "@moraya/core": "^0.8.1",
+    "katex": "^0.16.28"
+  },
+  "peerDependenciesMeta": {
+    "@moraya/core": {
+      "optional": true
+    }
+  },
+  "dependencies": {
+    "fflate": "^0.8.2",
+    "perfect-freehand": "^1.2.2"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "katex": "^0.16.28",
+    "tsup": "^8.3.0",
+    "typescript": "~5.6.2",
+    "vitest": "^2.1.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
