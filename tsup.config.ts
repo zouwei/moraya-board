@@ -14,6 +14,8 @@ export default defineConfig({
     'src/scene.ts',
     'src/formula.ts',
     'src/payload.ts',
+    'src/geometry.ts',
+    'src/render.ts',
   ],
   format: ['esm'],
   dts: true,

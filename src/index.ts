@@ -19,6 +19,7 @@ export {
   type BoardScene,
   type FormulaElement,
   type ImageElement,
+  type Measured,
   type ShapeElement,
   type ShapeKind,
   type StrokeElement,
@@ -31,6 +32,26 @@ export {
   extractMarkdown,
   isBoardScene,
 } from './scene'
+
+export {
+  type Point,
+  type Rect,
+  elementBBox,
+  hitTest,
+  rectCenter,
+  rectHits,
+  rectsIntersect,
+  rotatePoint,
+  unionBBox,
+} from './geometry'
+
+export {
+  type RenderSceneOptions,
+  escapeXml,
+  renderElement,
+  renderSceneToSvg,
+  strokeOutlineToPath,
+} from './render'
 
 export {
   katexStrict,

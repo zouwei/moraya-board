@@ -41,6 +41,19 @@ export interface StrokeElement extends BoardElementBase {
   size: number
 }
 
+/**
+ * Natural rendered size of a text/formula element, in scene units.
+ *
+ * The core package has no DOM and cannot measure KaTeX HTML or wrapped text,
+ * so a host supplies these via a MeasureFn (see MEASURE contract). Persisting
+ * the result means re-opening a board — or exporting it from a pure-Node
+ * toolchain with no host — needs no re-measurement.
+ */
+export interface Measured {
+  width: number
+  height: number
+}
+
 export type ShapeKind = 'line' | 'arrow' | 'rect' | 'ellipse'
 
 export interface ShapeElement extends BoardElementBase {
@@ -59,6 +72,8 @@ export interface TextElement extends BoardElementBase {
   /** Plain-text source of truth (extractable to a Markdown paragraph). */
   text: string
   fontSize: number
+  /** Host-measured natural size; absent until first measured. */
+  measured?: Measured
 }
 
 export interface FormulaElement extends BoardElementBase {
@@ -71,6 +86,8 @@ export interface FormulaElement extends BoardElementBase {
   /** display = block math ($$…$$); inline = $…$. */
   display: boolean
   fontSize: number
+  /** Host-measured natural size; absent until first measured. */
+  measured?: Measured
 }
 
 export interface ImageElement extends BoardElementBase {

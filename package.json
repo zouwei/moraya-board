@@ -1,6 +1,6 @@
 {
   "name": "@moraya/board",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Teaching whiteboard core for the Moraya ecosystem. Scene-graph model, KaTeX+mhchem formula elements, freehand strokes, and self-contained *.mboard.svg serialization (scene JSON embedded in SVG metadata). Pure ESM, host-agnostic, framework-free.",
   "type": "module",
   "main": "./dist/index.js",
@@ -26,6 +26,14 @@
     "./payload": {
       "import": "./dist/payload.js",
       "types": "./dist/payload.d.ts"
+    },
+    "./geometry": {
+      "import": "./dist/geometry.js",
+      "types": "./dist/geometry.d.ts"
+    },
+    "./render": {
+      "import": "./dist/render.js",
+      "types": "./dist/render.d.ts"
     }
   },
   "files": [
