@@ -54,6 +54,15 @@ export {
 } from './render'
 
 export {
+  type BoardOp,
+  applyOp,
+  inverseOp,
+  opChangedIds,
+} from './history'
+
+export { type ApplyOptions, BoardStore } from './store'
+
+export {
   katexStrict,
   renderFormulaHtml,
   type RenderFormulaOptions,

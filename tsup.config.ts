@@ -16,6 +16,8 @@ export default defineConfig({
     'src/payload.ts',
     'src/geometry.ts',
     'src/render.ts',
+    'src/history.ts',
+    'src/store.ts',
   ],
   format: ['esm'],
   dts: true,
