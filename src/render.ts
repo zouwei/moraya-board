@@ -94,20 +94,27 @@ function renderShape(el: ShapeElement): string {
   }
 }
 
+const DEFAULT_TEXT_FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
+
 function renderText(el: TextElement): string {
   const color = el.color ?? '#1a1a1a'
+  const family = el.fontFamily ?? DEFAULT_TEXT_FONT
   const lines = el.text.split('\n')
   const lineHeight = el.fontSize * 1.3
   const w = el.measured?.width ?? 0
   const h = el.measured?.height ?? lines.length * lineHeight
   const rot = transformAttr(el, el.x + w / 2, el.y + h / 2)
+  // Align each line within the measured width via text-anchor + anchor x.
+  const align = el.textAlign ?? 'left'
+  const anchor = align === 'center' ? 'middle' : align === 'right' ? 'end' : 'start'
+  const anchorX = el.x + (align === 'center' ? w / 2 : align === 'right' ? w : 0)
   const tspans = lines
     .map(
       (line, i) =>
-        `<tspan x="${el.x}" dy="${i === 0 ? el.fontSize : lineHeight}">${escapeXml(line) || ' '}</tspan>`,
+        `<tspan x="${anchorX}" dy="${i === 0 ? el.fontSize : lineHeight}">${escapeXml(line) || ' '}</tspan>`,
     )
     .join('')
-  return `<text y="${el.y}" font-size="${el.fontSize}" fill="${color}" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"${rot}${opacityAttr(el)}>${tspans}</text>`
+  return `<text y="${el.y}" font-size="${el.fontSize}" fill="${color}" font-family="${escapeXml(family)}" text-anchor="${anchor}"${rot}${opacityAttr(el)}>${tspans}</text>`
 }
 
 function renderFormula(el: FormulaElement): string {
@@ -115,6 +122,9 @@ function renderFormula(el: FormulaElement): string {
   const h = el.measured?.height ?? el.fontSize * 1.6
   const rot = transformAttr(el, el.x + w / 2, el.y + h / 2)
   const html = renderFormulaHtml(el.latex, { display: el.display })
+  // KaTeX glyphs inherit `color`; set it on the wrapper so a formula's color
+  // is honored (parity with text/stroke/shape). Fallback <text> uses `fill`.
+  const color = el.color ?? '#1a1a1a'
   // foreignObject carries KaTeX's compiled HTML (from LaTeX source we
   // control — not raw user HTML). A <switch> fallback shows the LaTeX source
   // if a viewer (e.g. GitHub's <img> sanitizer) drops foreignObject.
@@ -122,9 +132,9 @@ function renderFormula(el: FormulaElement): string {
     `<g class="mboard-formula" transform="translate(${round(el.x)} ${round(el.y)})"${rot}${opacityAttr(el)}>` +
     `<switch>` +
     `<foreignObject width="${round(w)}" height="${round(h)}" requiredExtensions="http://www.w3.org/1999/xhtml">` +
-    `<div xmlns="http://www.w3.org/1999/xhtml" style="font-size:${el.fontSize}px">${html}</div>` +
+    `<div xmlns="http://www.w3.org/1999/xhtml" style="font-size:${el.fontSize}px;color:${color}">${html}</div>` +
     `</foreignObject>` +
-    `<text y="${el.fontSize}" font-size="${el.fontSize}" font-family="serif">${escapeXml(el.latex)}</text>` +
+    `<text y="${el.fontSize}" font-size="${el.fontSize}" fill="${color}" font-family="serif">${escapeXml(el.latex)}</text>` +
     `</switch></g>`
   )
 }
@@ -136,7 +146,22 @@ function renderImage(el: ImageElement): string {
 }
 
 /** Render a single element to an SVG fragment string. */
-export function renderElement(el: BoardElement): string {
+/**
+ * Allow only safe hyperlink schemes. Rejects javascript:/vbscript:/data: and
+ * anything else that could execute on click — defense-in-depth for untrusted
+ * `.boardraw`/SVG files, independent of any host-side sanitization.
+ */
+export function safeUrl(url: string | undefined): string | null {
+  if (!url) return null
+  const trimmed = url.trim()
+  // Relative URLs and fragments are safe.
+  if (/^(#|\/|\.\/|\.\.\/)/.test(trimmed)) return trimmed
+  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(trimmed)?.[1]
+  if (!scheme) return trimmed // schemeless (e.g. "example.com/path")
+  return /^(https?|mailto|tel)$/i.test(scheme) ? trimmed : null
+}
+
+function renderShapeOf(el: BoardElement): string {
   switch (el.type) {
     case 'stroke':
       return renderStroke(el)
@@ -149,6 +174,14 @@ export function renderElement(el: BoardElement): string {
     case 'image':
       return renderImage(el)
   }
+}
+
+export function renderElement(el: BoardElement): string {
+  const body = renderShapeOf(el)
+  const href = safeUrl(el.link)
+  return href
+    ? `<a href="${escapeXml(href)}" target="_blank" rel="noopener noreferrer">${body}</a>`
+    : body
 }
 
 const GROUP: Record<BoardElement['type'], string> = {

@@ -23,6 +23,7 @@ export {
   type ShapeElement,
   type ShapeKind,
   type StrokeElement,
+  type TextAlign,
   type TextElement,
 } from './types'
 
@@ -50,6 +51,7 @@ export {
   escapeXml,
   renderElement,
   renderSceneToSvg,
+  safeUrl,
   strokeOutlineToPath,
 } from './render'
 
@@ -63,6 +65,32 @@ export {
 export { type ApplyOptions, BoardStore } from './store'
 
 export { elementsFromMarkdown, formulasFromMarkdown } from './markdown'
+
+export { boardrawToSvg, parseBoardraw, serializeBoardraw } from './boardraw'
+
+export {
+  DEFAULT_TOOL_STYLE,
+  FONT_FAMILIES,
+  FONT_SIZES,
+  NO_FILL,
+  STROKE_WIDTHS,
+  type FontFamilyKey,
+  type FontSizeKey,
+  type LayerMode,
+  type StrokeWidth,
+  type StyleProp,
+  type ToolStyle,
+  applyStyle,
+  bringForward,
+  bringToFront,
+  elementStyleProps,
+  readStyle,
+  readStyleCommon,
+  reorder,
+  sendBackward,
+  sendToBack,
+  toolStyleProps,
+} from './style'
 
 export {
   katexStrict,

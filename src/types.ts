@@ -30,6 +30,11 @@ export interface BoardElementBase {
   color?: string
   /** 0..1; omitted = 1. */
   opacity?: number
+  /**
+   * Optional hyperlink target (http/https/mailto). Rendered as an `<a>` wrapper.
+   * Hosts MUST sanitize before setting; the renderer also drops unsafe schemes.
+   */
+  link?: string
 }
 
 /** Freehand ink. Point runs are fed to perfect-freehand at render time. */
@@ -67,11 +72,18 @@ export interface ShapeElement extends BoardElementBase {
   fill?: string
 }
 
+/** Horizontal text alignment (multi-line). Omitted = left. */
+export type TextAlign = 'left' | 'center' | 'right'
+
 export interface TextElement extends BoardElementBase {
   type: 'text'
   /** Plain-text source of truth (extractable to a Markdown paragraph). */
   text: string
   fontSize: number
+  /** CSS font stack; omitted = the renderer's default sans stack. */
+  fontFamily?: string
+  /** Horizontal alignment for multi-line text; omitted = left. */
+  textAlign?: TextAlign
   /** Host-measured natural size; absent until first measured. */
   measured?: Measured
 }

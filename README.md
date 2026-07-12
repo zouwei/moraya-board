@@ -23,6 +23,43 @@ In Markdown, a board is referenced as a plain image — no custom syntax:
 ![Lesson 3 board](./assets/lesson-3.mboard.svg)
 ```
 
+## Read-only rendering (viewers)
+
+Editing and rendering are cleanly separated. Consumers that only display or
+inspect a board — never edit it — should import from `@moraya/board/viewer`,
+which exposes parsing + rendering + geometry + types and **none** of the
+editing modules (`BoardStore`, history/ops, style mutations, element
+authoring). This keeps those modules out of your bundle and blocks accidental
+use of an editing API at the type level.
+
+Leanest paths, cheapest first:
+
+1. **Display only, zero JS** — a `.mboard.svg` is a self-contained SVG image
+   (formulas are pre-rendered to SVG at export). Just reference it; you don't
+   need this package at all:
+   ```html
+   <img src="lesson-3.mboard.svg" alt="Lesson 3" />
+   ```
+2. **Have a scene object, render it** — `renderElement` per element pulls no
+   compression code, or render the whole scene:
+   ```ts
+   import { renderSceneToSvg } from '@moraya/board/viewer'
+   const svg = renderSceneToSvg(scene, { embedScene: false }) // display-only
+   ```
+3. **Have a `.mboard.svg` file, parse then render** — recover the scene, then
+   render or inspect it (this path pulls the deflate codec to decompress the
+   embedded scene):
+   ```ts
+   import { extractSceneFromSvg, renderSceneToSvg } from '@moraya/board/viewer'
+   const scene = extractSceneFromSvg(svgText)
+   if (scene) render(renderSceneToSvg(scene, { embedScene: false }))
+   ```
+
+Rendering formulas requires `katex` (+ `katex/dist/katex.css` in the host);
+strokes require `perfect-freehand`. These are rendering dependencies, not
+editing ones. The full read-write surface stays on the main entry
+(`@moraya/board`) and the `./store` / `./history` / `./markdown` subpaths.
+
 ## Development
 
 ```bash

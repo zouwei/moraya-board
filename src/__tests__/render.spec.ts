@@ -84,6 +84,47 @@ describe('renderElement', () => {
     // fallback carries the escaped LaTeX source
     expect(svg).toContain('\\ce')
   })
+
+  it('should apply fontFamily and text-anchor for aligned text', () => {
+    const svg = renderElement({
+      id: 't3',
+      type: 'text',
+      x: 0,
+      y: 0,
+      text: 'hi',
+      fontSize: 20,
+      fontFamily: 'Georgia, serif',
+      textAlign: 'center',
+      measured: { width: 40, height: 26 },
+    })
+    expect(svg).toContain('font-family="Georgia, serif"')
+    expect(svg).toContain('text-anchor="middle"')
+  })
+
+  it('wraps an element with a safe link in an <a>, and drops unsafe schemes', () => {
+    const base = { id: 'r9', type: 'shape', kind: 'rect', x: 0, y: 0, width: 10, height: 10, strokeWidth: 2 } as const
+    expect(renderElement({ ...base, link: 'https://example.com' })).toContain(
+      '<a href="https://example.com" target="_blank" rel="noopener noreferrer">',
+    )
+    // eslint-disable-next-line no-script-url
+    expect(renderElement({ ...base, link: 'javascript:alert(1)' })).not.toContain('<a ')
+  })
+
+  it('should apply the formula color to the KaTeX wrapper and fallback', () => {
+    const formula: FormulaElement = {
+      id: 'f2',
+      type: 'formula',
+      x: 0,
+      y: 0,
+      latex: 'x^2',
+      display: false,
+      fontSize: 20,
+      color: '#e5484d',
+    }
+    const svg = renderElement(formula)
+    expect(svg).toContain('color:#e5484d') // KaTeX inherits it
+    expect(svg).toContain('fill="#e5484d"') // <text> fallback
+  })
 })
 
 describe('renderSceneToSvg', () => {
