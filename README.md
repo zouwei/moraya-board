@@ -91,6 +91,32 @@ pnpm typecheck   # tsc --noEmit
 pnpm build       # tsup → dist/ (pure ESM, ES2022)
 ```
 
+## Releasing
+
+Bump the version, then tag it. The **tag name must equal `v<package.json
+version>`** — the publish workflow fails otherwise (the tag only triggers CI;
+the published version comes from `package.json`).
+
+```bash
+# 1. Bump the version (semver keyword or an explicit x.y.z)
+pnpm version:bump patch     # 0.12.0 → 0.12.1
+pnpm version:bump minor     # 0.12.0 → 0.13.0
+pnpm version:bump major     # 0.12.0 → 1.0.0
+pnpm version:bump 0.13.0    # set an exact version
+
+# 2. Commit + tag (name must match) + push
+git add package.json && git commit -m "chore: release v0.13.0"
+git tag v0.13.0
+git push origin main --tags   # → CI publishes to npm via OIDC (provenance)
+
+#    Local fallback if OIDC trusted publishing isn't set up (prompts for OTP):
+#    npm publish --access public
+```
+
+Then bump any consumer that installs the published package
+(`"@moraya/board": "^0.13.0"` + `pnpm install`). `moraya-boardraw` uses a
+vendored tarball instead — refresh its `vendor/*.tgz`.
+
 ## Peer dependencies
 
 - `katex` `^0.16.28` — formula rendering (mhchem ships inside katex).
