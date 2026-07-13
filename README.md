@@ -60,6 +60,28 @@ strokes require `perfect-freehand`. These are rendering dependencies, not
 editing ones. The full read-write surface stays on the main entry
 (`@moraya/board`) and the `./store` / `./history` / `./markdown` subpaths.
 
+### Video / audio elements (since 0.8.0)
+
+`video` and `audio` elements reference a hosted media URL via `src` (never a
+`data:` URI — inlining media bytes would bloat the scene JSON). They render as
+an interactive `<video>`/`<audio>` inside `<foreignObject>` **only in a live,
+scripting-capable host**. In every static context they degrade to a poster/
+cover fallback drawn inside a `<switch>`:
+
+- a statically-viewed `.mboard.svg` (e.g. `<img src="…svg">`),
+- a rasterized PNG/thumbnail (canvas paints the SVG via `<img>`, where media is blank),
+- viewers/sanitizers that strip `<foreignObject>`.
+
+So **exported boards show the poster, not a playable clip** — set a `poster`
+(video) / cover `poster` (audio) so shared boards aren't blank. HLS `src`
+(`.m3u8`) plays only where the host attaches an HLS loader (e.g. `hls.js`) to
+the `<video>`; the core emits a plain `<video>` and stays format-agnostic.
+
+Forward-compat note: media types are additive and keep `SCENE_VERSION = 1`, so
+non-media boards remain readable by older (<0.8.0) readers; a board that
+*contains* a media element is rejected wholesale by pre-0.8.0 readers
+(`isBoardScene` hard-rejects unknown element types).
+
 ## Development
 
 ```bash

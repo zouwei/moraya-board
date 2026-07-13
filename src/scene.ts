@@ -20,12 +20,19 @@ export function createEmptyScene(): BoardScene {
   }
 }
 
+// SCENE_VERSION stays 1: `video`/`audio` are additive element types, so a
+// board WITHOUT media remains byte-compatible with older readers. A board that
+// DOES contain media is rejected wholesale by pre-0.8.0 readers (isBoardScene
+// hard-rejects unknown element types) — an accepted trade-off; bumping the
+// version instead would break even non-media boards for older readers.
 const ELEMENT_TYPES = new Set<string>([
   'stroke',
   'shape',
   'text',
   'formula',
   'image',
+  'video',
+  'audio',
 ])
 
 function isElement(value: unknown): value is BoardElement {
@@ -62,9 +69,9 @@ export function isBoardScene(value: unknown): value is BoardScene {
 
 /**
  * Board → Markdown extraction (spec §3): structured elements only, in
- * reading order (top-to-bottom, then left-to-right). Strokes, shapes and
- * images are intentionally skipped — they live in the board file, which the
- * Markdown document references as an image.
+ * reading order (top-to-bottom, then left-to-right). Strokes, shapes, images,
+ * video and audio are intentionally skipped — they live in the board file,
+ * which the Markdown document references as an image.
  */
 export function extractMarkdown(scene: BoardScene): string {
   const structured = scene.elements

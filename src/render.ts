@@ -16,7 +16,10 @@
 import { getStroke } from 'perfect-freehand'
 import { renderFormulaHtml } from './formula'
 import { sceneMetadataBlock } from './payload'
+import { roughShapeSvg } from './rough-shape'
 import type {
+  Arrowhead,
+  AudioElement,
   BoardElement,
   BoardScene,
   FormulaElement,
@@ -24,6 +27,7 @@ import type {
   ShapeElement,
   StrokeElement,
   TextElement,
+  VideoElement,
 } from './types'
 
 /** Escape text content / attribute values for safe inclusion in SVG/XML. */
@@ -75,22 +79,80 @@ function renderStroke(el: StrokeElement): string {
   return `<path d="${path}" fill="${color}" transform="translate(${round(el.x)} ${round(el.y)})"${opacityAttr(el)}/>`
 }
 
+/** stroke-dasharray for a dashed/dotted stroke style (scaled by width). */
+function dashAttr(el: ShapeElement): string {
+  const w = el.strokeWidth
+  if (el.strokeStyle === 'dashed') return ` stroke-dasharray="${w * 3} ${w * 3}"`
+  if (el.strokeStyle === 'dotted') return ` stroke-dasharray="${w * 0.5} ${w * 2.5}" stroke-linecap="round"`
+  return ''
+}
+
+/** Arrowhead SVG at `(px,py)` pointing along angle `a` (radians). */
+function arrowheadSvg(kind: Arrowhead, px: number, py: number, a: number, size: number, color: string): string {
+  if (kind === 'none') return ''
+  const c = Math.cos(a)
+  const s = Math.sin(a)
+  const pt = (dist: number, perp: number) => `${round(px - c * dist - s * perp)} ${round(py - s * dist + c * perp)}`
+  switch (kind) {
+    case 'arrow':
+      return `<path d="M${pt(size, size * 0.6)} L${round(px)} ${round(py)} L${pt(size, -size * 0.6)}" fill="none" stroke="${color}" stroke-width="${round(size * 0.28)}" stroke-linecap="round" stroke-linejoin="round"/>`
+    case 'triangle':
+      return `<path d="M${round(px)} ${round(py)} L${pt(size, size * 0.55)} L${pt(size, -size * 0.55)} Z" fill="${color}" stroke="none"/>`
+    case 'bar':
+      return `<line x1="${pt(0, size * 0.7)}" x2="${pt(0, -size * 0.7)}" stroke="${color}" stroke-width="${round(size * 0.28)}" stroke-linecap="round"/>`
+    case 'dot':
+      return `<circle cx="${round(px)}" cy="${round(py)}" r="${round(size * 0.4)}" fill="${color}"/>`
+    default:
+      return ''
+  }
+}
+
 function renderShape(el: ShapeElement): string {
   const stroke = el.color ?? '#1a1a1a'
   const fill = el.fill ?? 'none'
   const cx = el.x + el.width / 2
   const cy = el.y + el.height / 2
   const rot = transformAttr(el, cx, cy)
-  const common = `stroke="${stroke}" stroke-width="${el.strokeWidth}" fill="${fill}"`
+  const dash = dashAttr(el)
+
+  // Linear elements: line / arrow (+ optional per-end arrowheads).
+  if (el.kind === 'line' || el.kind === 'arrow') {
+    const x2 = el.x + el.width
+    const y2 = el.y + el.height
+    const a = Math.atan2(el.height, el.width)
+    const hSize = Math.max(9, el.strokeWidth * 4)
+    let body: string
+    if (el.sloppiness) {
+      body = roughShapeSvg(el, dash)
+    } else {
+      // Keep the legacy default arrow marker when no arrowheads are specified.
+      const legacyMarker =
+        el.kind === 'arrow' && el.endArrowhead === undefined ? ' marker-end="url(#mboard-arrow)"' : ''
+      body = `<line x1="${el.x}" y1="${el.y}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="${el.strokeWidth}"${dash}${legacyMarker}/>`
+    }
+    let heads = ''
+    if (el.endArrowhead !== undefined || el.startArrowhead !== undefined) {
+      const end = el.endArrowhead ?? (el.kind === 'arrow' ? 'arrow' : 'none')
+      const start = el.startArrowhead ?? 'none'
+      heads =
+        arrowheadSvg(end, x2, y2, a, hSize, stroke) + arrowheadSvg(start, el.x, el.y, a + Math.PI, hSize, stroke)
+    }
+    return `<g${rot}${opacityAttr(el)}>${body}${heads}</g>`
+  }
+
+  // Closed shapes: rough (sloppiness>0) or clean primitives.
+  if (el.sloppiness) {
+    return `<g${rot}${opacityAttr(el)}>${roughShapeSvg(el, dash)}</g>`
+  }
+  const common = `stroke="${stroke}" stroke-width="${el.strokeWidth}" fill="${fill}"${dash}`
+  const rx = el.edges === 'round' ? Math.min(Math.abs(el.width), Math.abs(el.height)) * 0.18 : 2
   switch (el.kind) {
-    case 'line':
-      return `<line x1="${el.x}" y1="${el.y}" x2="${el.x + el.width}" y2="${el.y + el.height}" stroke="${stroke}" stroke-width="${el.strokeWidth}"${rot}${opacityAttr(el)}/>`
-    case 'arrow':
-      return `<line x1="${el.x}" y1="${el.y}" x2="${el.x + el.width}" y2="${el.y + el.height}" stroke="${stroke}" stroke-width="${el.strokeWidth}" marker-end="url(#mboard-arrow)"${rot}${opacityAttr(el)}/>`
     case 'rect':
-      return `<rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" rx="2" ${common}${rot}${opacityAttr(el)}/>`
+      return `<rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" rx="${rx}" ${common}${rot}${opacityAttr(el)}/>`
     case 'ellipse':
       return `<ellipse cx="${cx}" cy="${cy}" rx="${el.width / 2}" ry="${el.height / 2}" ${common}${rot}${opacityAttr(el)}/>`
+    case 'diamond':
+      return `<polygon points="${cx},${el.y} ${el.x + el.width},${cy} ${cx},${el.y + el.height} ${el.x},${cy}" stroke-linejoin="round" ${common}${rot}${opacityAttr(el)}/>`
   }
 }
 
@@ -145,6 +207,94 @@ function renderImage(el: ImageElement): string {
   return `<image href="${escapeXml(el.src)}" x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}"${alt}${rot}${opacityAttr(el)}/>`
 }
 
+/** Centered "play" badge (dark disc + white triangle) for the static video fallback. */
+function playBadge(cx: number, cy: number, box: number): string {
+  const r = Math.max(8, box * 0.12)
+  const t = r * 0.55
+  const disc = `<circle cx="${round(cx)}" cy="${round(cy)}" r="${round(r)}" fill="rgba(0,0,0,0.55)"/>`
+  const tri = `<path d="M${round(cx - t * 0.55)} ${round(cy - t)} L${round(cx + t)} ${round(cy)} L${round(cx - t * 0.55)} ${round(cy + t)} Z" fill="#fff"/>`
+  return disc + tri
+}
+
+/**
+ * Video: a live interactive <video> inside <foreignObject>, wrapped in a
+ * <switch> whose fallback (poster image + play badge) is the ONLY thing that
+ * survives export. A statically-viewed .mboard.svg, a rasterized PNG (rasterize
+ * paints the SVG via <img>, where <video> is blank), and foreignObject-stripping
+ * sanitizers all fall through to that fallback. So the live element is
+ * edit-time only; the poster is what a shared/exported board actually shows.
+ * HLS `src` (.m3u8) plays only where the host attaches an HLS loader — the core
+ * emits the plain <video>; format handling is the host's job.
+ */
+function renderVideo(el: VideoElement): string {
+  const rot = transformAttr(el, el.x + el.width / 2, el.y + el.height / 2)
+  const src = safeUrl(el.src)
+  const poster = safeUrl(el.poster)
+  const attrs =
+    (src ? ` src="${escapeXml(src)}"` : '') +
+    ' controls preload="metadata"' +
+    (el.loop ? ' loop' : '') +
+    (el.muted ? ' muted' : '') +
+    (el.autoplay ? ' autoplay' : '') +
+    (poster ? ` poster="${escapeXml(poster)}"` : '')
+  const label = el.alt ? ` aria-label="${escapeXml(el.alt)}"` : ''
+  const bg = `<rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" fill="#000" rx="4"/>`
+  const posterImg = poster
+    ? `<image href="${escapeXml(poster)}" x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" preserveAspectRatio="xMidYMid meet"/>`
+    : ''
+  const fallback = `<g>${bg}${posterImg}${playBadge(el.x + el.width / 2, el.y + el.height / 2, Math.min(el.width, el.height))}</g>`
+  return (
+    `<g class="mboard-video"${label}${rot}${opacityAttr(el)}>` +
+    `<switch>` +
+    `<foreignObject x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" requiredExtensions="http://www.w3.org/1999/xhtml">` +
+    `<video xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;object-fit:contain;background:#000"${attrs}></video>` +
+    `</foreignObject>` +
+    fallback +
+    `</switch></g>`
+  )
+}
+
+/**
+ * Audio: a live <audio> inside <foreignObject>, with a static cover card
+ * fallback (background + cover image + title) for exported/rasterized/sanitized
+ * contexts, mirroring renderVideo.
+ */
+function renderAudio(el: AudioElement): string {
+  const rot = transformAttr(el, el.x + el.width / 2, el.y + el.height / 2)
+  const src = safeUrl(el.src)
+  const poster = safeUrl(el.poster)
+  const attrs =
+    (src ? ` src="${escapeXml(src)}"` : '') +
+    ' controls preload="metadata"' +
+    (el.loop ? ' loop' : '')
+  const label = el.title ? ` aria-label="${escapeXml(el.title)}"` : ''
+  const pad = Math.min(el.height * 0.15, 12)
+  const cover = Math.max(0, el.height - pad * 2)
+  const coverEl = poster
+    ? `<image href="${escapeXml(poster)}" x="${round(el.x + pad)}" y="${round(el.y + pad)}" width="${round(cover)}" height="${round(cover)}" preserveAspectRatio="xMidYMid slice"/>`
+    : `<rect x="${round(el.x + pad)}" y="${round(el.y + pad)}" width="${round(cover)}" height="${round(cover)}" fill="#e4e4e7" rx="4"/>`
+  const fontSize = round(Math.min(el.height * 0.26, 15))
+  const titleX = round(el.x + pad * 2 + cover)
+  const titleY = round(el.y + el.height / 2)
+  const titleText = el.title ? escapeXml(el.title) : '♪ audio'
+  const titleFill = el.title ? '#18181b' : '#71717a'
+  const card =
+    `<g>` +
+    `<rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" fill="#f4f4f5" stroke="#d4d4d8" rx="6"/>` +
+    coverEl +
+    `<text x="${titleX}" y="${titleY}" font-size="${fontSize}" fill="${titleFill}" dominant-baseline="middle">${titleText}</text>` +
+    `</g>`
+  return (
+    `<g class="mboard-audio"${label}${rot}${opacityAttr(el)}>` +
+    `<switch>` +
+    `<foreignObject x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" requiredExtensions="http://www.w3.org/1999/xhtml">` +
+    `<audio xmlns="http://www.w3.org/1999/xhtml" style="width:100%"${attrs}></audio>` +
+    `</foreignObject>` +
+    card +
+    `</switch></g>`
+  )
+}
+
 /** Render a single element to an SVG fragment string. */
 /**
  * Allow only safe hyperlink schemes. Rejects javascript:/vbscript:/data: and
@@ -173,6 +323,10 @@ function renderShapeOf(el: BoardElement): string {
       return renderFormula(el)
     case 'image':
       return renderImage(el)
+    case 'video':
+      return renderVideo(el)
+    case 'audio':
+      return renderAudio(el)
   }
 }
 
@@ -190,11 +344,19 @@ const GROUP: Record<BoardElement['type'], string> = {
   text: 'mboard-text',
   formula: 'mboard-formulas',
   image: 'mboard-images',
+  video: 'mboard-videos',
+  audio: 'mboard-audios',
 }
 
-/** Paint order: images/strokes/shapes/text/formulas, then z, then array order. */
+/**
+ * Paint order: media (image/video/audio) at the bottom, then strokes/shapes/
+ * text/formulas on top, then z, then array order. Media sits above image so an
+ * annotated media clip keeps its ink/labels drawn over the frame.
+ */
 const LAYER_ORDER: BoardElement['type'][] = [
   'image',
+  'video',
+  'audio',
   'stroke',
   'shape',
   'text',

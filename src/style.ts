@@ -13,7 +13,17 @@
  * `size`, shapes use `strokeWidth`) so one 3-way control drives both.
  */
 
-import type { BoardElement, BoardScene, TextAlign } from './types'
+import type {
+  Arrowhead,
+  BoardElement,
+  BoardScene,
+  Edges,
+  FillStyle,
+  ShapeElement,
+  Sloppiness,
+  StrokeStyle,
+  TextAlign,
+} from './types'
 
 /** Logical stroke-width buckets (a 3-way control), mapped to units per type. */
 export type StrokeWidth = 'thin' | 'medium' | 'bold'
@@ -60,6 +70,16 @@ export interface ToolStyle {
   fontSize: number
   /** Text: horizontal alignment. */
   textAlign: TextAlign
+  /** Shape: sketchy fill pattern (applies when sloppiness > 0). */
+  fillStyle: FillStyle
+  /** Shape: stroke dash pattern. */
+  strokeStyle: StrokeStyle
+  /** Shape: hand-drawn roughness (0 = clean). */
+  sloppiness: Sloppiness
+  /** Shape: corner treatment. */
+  edges: Edges
+  /** Line/arrow: end decoration. */
+  arrowhead: Arrowhead
 }
 
 export const DEFAULT_TOOL_STYLE: ToolStyle = {
@@ -71,6 +91,11 @@ export const DEFAULT_TOOL_STYLE: ToolStyle = {
   fontFamily: FONT_FAMILIES.sans,
   fontSize: FONT_SIZES.m,
   textAlign: 'left',
+  fillStyle: 'hachure',
+  strokeStyle: 'solid',
+  sloppiness: 0,
+  edges: 'sharp',
+  arrowhead: 'arrow',
 }
 
 /** The style controls a given surface exposes. */
@@ -83,6 +108,11 @@ export type StyleProp =
   | 'fontFamily'
   | 'fontSize'
   | 'textAlign'
+  | 'fillStyle'
+  | 'strokeStyle'
+  | 'sloppiness'
+  | 'edges'
+  | 'arrowhead'
 
 /**
  * Which controls a tool's panel shows (defaults for the next element). This is
@@ -95,10 +125,11 @@ export function toolStyleProps(tool: string): StyleProp[] {
       return ['color', 'strokeWidth', 'pressure', 'opacity']
     case 'rect':
     case 'ellipse':
-      return ['color', 'fill', 'strokeWidth', 'opacity']
+    case 'diamond':
+      return ['color', 'fill', 'fillStyle', 'strokeWidth', 'strokeStyle', 'sloppiness', 'edges', 'opacity']
     case 'line':
     case 'arrow':
-      return ['color', 'strokeWidth', 'opacity']
+      return ['color', 'strokeWidth', 'strokeStyle', 'sloppiness', 'arrowhead', 'opacity']
     case 'text':
       return ['color', 'fontFamily', 'fontSize', 'textAlign', 'opacity']
     case 'formula':
@@ -117,14 +148,16 @@ export function elementStyleProps(el: BoardElement): StyleProp[] {
     case 'stroke':
       return ['color', 'strokeWidth', 'opacity']
     case 'shape':
-      return el.kind === 'rect' || el.kind === 'ellipse'
-        ? ['color', 'fill', 'strokeWidth', 'opacity']
-        : ['color', 'strokeWidth', 'opacity']
+      return el.kind === 'rect' || el.kind === 'ellipse' || el.kind === 'diamond'
+        ? ['color', 'fill', 'fillStyle', 'strokeWidth', 'strokeStyle', 'sloppiness', 'edges', 'opacity']
+        : ['color', 'strokeWidth', 'strokeStyle', 'sloppiness', 'arrowhead', 'opacity']
     case 'text':
       return ['color', 'fontFamily', 'fontSize', 'textAlign', 'opacity']
     case 'formula':
       return ['color', 'opacity']
     case 'image':
+    case 'video':
+    case 'audio':
       return ['opacity']
   }
 }
@@ -157,9 +190,18 @@ export function applyStyle(el: BoardElement, style: Partial<ToolStyle>): BoardEl
     if (out.type === 'stroke') out.size = w.stroke
     else if (out.type === 'shape') out.strokeWidth = w.shape
   }
-  if (style.fill !== undefined && out.type === 'shape') {
-    if (style.fill === NO_FILL || style.fill === '') delete out.fill
-    else out.fill = style.fill
+  if (out.type === 'shape') {
+    if (style.fill !== undefined) {
+      if (style.fill === NO_FILL || style.fill === '') delete out.fill
+      else out.fill = style.fill
+    }
+    if (style.fillStyle !== undefined) out.fillStyle = style.fillStyle
+    if (style.strokeStyle !== undefined) out.strokeStyle = style.strokeStyle
+    if (style.sloppiness !== undefined) out.sloppiness = style.sloppiness
+    if (style.edges !== undefined) out.edges = style.edges
+    if (style.arrowhead !== undefined && (out.kind === 'line' || out.kind === 'arrow')) {
+      out.endArrowhead = style.arrowhead
+    }
   }
   if (style.fontSize !== undefined && (out.type === 'text' || out.type === 'formula')) {
     out.fontSize = style.fontSize
@@ -180,6 +222,13 @@ export function readStyle(el: BoardElement): Partial<ToolStyle> {
   } else if (el.type === 'shape') {
     s.strokeWidth = nearestWidth(el.strokeWidth, 'shape')
     s.fill = el.fill ?? NO_FILL
+    s.fillStyle = el.fillStyle ?? 'hachure'
+    s.strokeStyle = el.strokeStyle ?? 'solid'
+    s.sloppiness = el.sloppiness ?? 0
+    s.edges = el.edges ?? 'sharp'
+    if (el.kind === 'line' || el.kind === 'arrow') {
+      s.arrowhead = el.endArrowhead ?? (el.kind === 'arrow' ? 'arrow' : 'none')
+    }
   } else if (el.type === 'text') {
     s.fontSize = el.fontSize
     s.fontFamily = el.fontFamily ?? FONT_FAMILIES.sans

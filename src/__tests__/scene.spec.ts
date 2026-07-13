@@ -25,6 +25,34 @@ describe('isBoardScene', () => {
   it('should reject non-object input', () => {
     expect(isBoardScene('nope')).toBe(false)
   })
+
+  it('should accept a scene with video and audio elements (v0.8.0)', () => {
+    const scene = createEmptyScene() as BoardScene
+    scene.elements.push(
+      {
+        id: 'v1',
+        type: 'video',
+        x: 0,
+        y: 0,
+        width: 320,
+        height: 180,
+        src: 'https://media.picora.me/videos/abc.mp4',
+        poster: 'https://media.picora.me/videos/abc.jpg',
+      },
+      {
+        id: 'a1',
+        type: 'audio',
+        x: 0,
+        y: 200,
+        width: 280,
+        height: 64,
+        src: 'https://media.picora.me/audio/xyz.mp3',
+      },
+    )
+    expect(isBoardScene(scene)).toBe(true)
+    // version stays 1: media is additive, non-media boards remain cross-compatible.
+    expect(scene.version).toBe(SCENE_VERSION)
+  })
 })
 
 describe('extractMarkdown', () => {

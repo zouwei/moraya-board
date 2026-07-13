@@ -6,10 +6,12 @@ import { escapeXml, renderElement, renderSceneToSvg } from '../render'
 import { extractSceneFromSvg } from '../payload'
 import { createEmptyScene } from '../scene'
 import type {
+  AudioElement,
   FormulaElement,
   ShapeElement,
   StrokeElement,
   TextElement,
+  VideoElement,
 } from '../types'
 
 describe('escapeXml', () => {
@@ -108,6 +110,70 @@ describe('renderElement', () => {
     )
     // eslint-disable-next-line no-script-url
     expect(renderElement({ ...base, link: 'javascript:alert(1)' })).not.toContain('<a ')
+  })
+
+  it('should render a video as a foreignObject <video> with a poster fallback', () => {
+    const video: VideoElement = {
+      id: 'v1',
+      type: 'video',
+      x: 0,
+      y: 0,
+      width: 320,
+      height: 180,
+      src: 'https://media.picora.me/videos/abc.mp4',
+      poster: 'https://media.picora.me/videos/abc.jpg',
+    }
+    const svg = renderElement(video)
+    expect(svg).toContain('<switch>')
+    expect(svg).toContain('<foreignObject')
+    expect(svg).toContain('<video')
+    expect(svg).toContain('src="https://media.picora.me/videos/abc.mp4"')
+    expect(svg).toContain('controls')
+    // static fallback = poster <image> (the only thing that survives export)
+    expect(svg).toContain('<image href="https://media.picora.me/videos/abc.jpg"')
+  })
+
+  it('should drop an unsafe video src but still render the fallback', () => {
+    const svg = renderElement({
+      id: 'v2',
+      type: 'video',
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 100,
+      // eslint-disable-next-line no-script-url
+      src: 'javascript:alert(1)',
+    } as VideoElement)
+    expect(svg).not.toContain('javascript:')
+    expect(svg).toContain('<switch>') // fallback placeholder still present
+  })
+
+  it('should render audio as a foreignObject <audio> with a cover-card fallback', () => {
+    const audio: AudioElement = {
+      id: 'a1',
+      type: 'audio',
+      x: 0,
+      y: 0,
+      width: 280,
+      height: 64,
+      src: 'https://media.picora.me/audio/xyz.mp3',
+      title: 'Lesson 3 <intro>',
+    }
+    const svg = renderElement(audio)
+    expect(svg).toContain('<audio')
+    expect(svg).toContain('src="https://media.picora.me/audio/xyz.mp3"')
+    // title is escaped in the fallback card
+    expect(svg).toContain('Lesson 3 &lt;intro&gt;')
+  })
+
+  it('should round-trip a scene containing video/audio through the payload', () => {
+    const scene = createEmptyScene()
+    scene.elements.push(
+      { id: 'v1', type: 'video', x: 10, y: 10, width: 320, height: 180, src: 'https://media.picora.me/videos/a.m3u8', poster: 'https://media.picora.me/videos/a.jpg' },
+      { id: 'a1', type: 'audio', x: 10, y: 220, width: 280, height: 64, src: 'https://media.picora.me/audio/b.mp3' },
+    )
+    const svg = renderSceneToSvg(scene)
+    expect(extractSceneFromSvg(svg)).toEqual(scene)
   })
 
   it('should apply the formula color to the KaTeX wrapper and fallback', () => {

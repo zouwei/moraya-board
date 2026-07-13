@@ -69,6 +69,8 @@ export function elementBBox(el: BoardElement): Rect {
     }
     case 'shape':
     case 'image':
+    case 'video':
+    case 'audio':
       return { x: el.x, y: el.y, width: el.width, height: el.height }
     case 'text':
     case 'formula': {

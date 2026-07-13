@@ -35,6 +35,22 @@ export interface BoardElementBase {
    * Hosts MUST sanitize before setting; the renderer also drops unsafe schemes.
    */
   link?: string
+  /**
+   * Group membership, innermost first (nested groups append outward) — the
+   * Excalidraw grouping model. Selecting any member selects the whole group.
+   */
+  groupIds?: string[]
+}
+
+/**
+ * An arrow endpoint's attachment to a shape. `focus` is reserved for
+ * off-center attachment fidelity (0 = aim at the target's center); `gap` is
+ * the visual distance kept between the arrowhead and the shape's edge.
+ */
+export interface ArrowBinding {
+  elementId: string
+  focus: number
+  gap: number
 }
 
 /** Freehand ink. Point runs are fed to perfect-freehand at render time. */
@@ -59,7 +75,18 @@ export interface Measured {
   height: number
 }
 
-export type ShapeKind = 'line' | 'arrow' | 'rect' | 'ellipse'
+export type ShapeKind = 'line' | 'arrow' | 'rect' | 'ellipse' | 'diamond'
+
+/** Sketchy fill pattern (Excalidraw), used when `sloppiness` > 0. */
+export type FillStyle = 'hachure' | 'crossHatch' | 'solid'
+/** Stroke dash pattern. */
+export type StrokeStyle = 'solid' | 'dashed' | 'dotted'
+/** Hand-drawn roughness: 0 = clean (architect), 1 = artist, 2 = cartoonist. */
+export type Sloppiness = 0 | 1 | 2
+/** Corner treatment for rect/diamond. */
+export type Edges = 'sharp' | 'round'
+/** Arrow/line endpoint decoration. */
+export type Arrowhead = 'none' | 'arrow' | 'triangle' | 'bar' | 'dot'
 
 export interface ShapeElement extends BoardElementBase {
   type: 'shape'
@@ -70,6 +97,21 @@ export interface ShapeElement extends BoardElementBase {
   strokeWidth: number
   /** CSS color; omitted = transparent (no fill). */
   fill?: string
+  /** Arrow/line endpoint attachments (arrows follow the bound shapes). */
+  startBinding?: ArrowBinding
+  endBinding?: ArrowBinding
+  // --- Style (all optional; absence = clean default, backward compatible) ---
+  /** Sketchy fill pattern (applies when sloppiness > 0). */
+  fillStyle?: FillStyle
+  /** Stroke dash pattern. */
+  strokeStyle?: StrokeStyle
+  /** Hand-drawn roughness; undefined/0 = clean primitives. */
+  sloppiness?: Sloppiness
+  /** Corner treatment (rect/diamond). */
+  edges?: Edges
+  /** Endpoint decorations (line/arrow). Undefined arrow keeps the default marker. */
+  startArrowhead?: Arrowhead
+  endArrowhead?: Arrowhead
 }
 
 /** Horizontal text alignment (multi-line). Omitted = left. */
@@ -84,6 +126,11 @@ export interface TextElement extends BoardElementBase {
   fontFamily?: string
   /** Horizontal alignment for multi-line text; omitted = left. */
   textAlign?: TextAlign
+  /**
+   * Bound container: this text is a label centered inside the shape with this
+   * id, following it on move/resize and deleted with it. Omitted = free text.
+   */
+  containerId?: string
   /** Host-measured natural size; absent until first measured. */
   measured?: Measured
 }
@@ -111,12 +158,54 @@ export interface ImageElement extends BoardElementBase {
   alt?: string
 }
 
+/**
+ * A video placed on the board.
+ *
+ * Unlike `image`, `src` is ALWAYS a URL to a hosted asset (a Picora playback
+ * URL — HLS `.m3u8` or a direct file), never a `data:` URI: inlining video
+ * bytes would bloat the scene JSON past document-size limits. Playback is a
+ * live-host concern; in exported/rasterized/sanitized SVG the element degrades
+ * to its `poster` (see renderVideo). HLS sources require the host to attach an
+ * HLS loader (e.g. hls.js) to the <video>; the core stays format-agnostic.
+ */
+export interface VideoElement extends BoardElementBase {
+  type: 'video'
+  src: string
+  width: number
+  height: number
+  /** Poster/thumbnail URL — the static fallback shown wherever <video> can't run. */
+  poster?: string
+  alt?: string
+  loop?: boolean
+  muted?: boolean
+  autoplay?: boolean
+}
+
+/**
+ * An audio clip placed on the board. `src` is a hosted-asset URL (Picora audio
+ * serve URL), never a `data:` URI. width/height bound the control/cover card;
+ * static fallback is a cover card (see renderAudio).
+ */
+export interface AudioElement extends BoardElementBase {
+  type: 'audio'
+  src: string
+  width: number
+  height: number
+  /** Cover-art URL, shown in the static fallback card. */
+  poster?: string
+  /** Accessible title / label. */
+  title?: string
+  loop?: boolean
+}
+
 export type BoardElement =
   | StrokeElement
   | ShapeElement
   | TextElement
   | FormulaElement
   | ImageElement
+  | VideoElement
+  | AudioElement
 
 export type BoardElementType = BoardElement['type']
 

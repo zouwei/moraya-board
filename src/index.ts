@@ -17,14 +17,22 @@ export {
   type BoardElementBase,
   type BoardElementType,
   type BoardScene,
+  type AudioElement,
   type FormulaElement,
   type ImageElement,
   type Measured,
   type ShapeElement,
   type ShapeKind,
   type StrokeElement,
+  type ArrowBinding,
+  type Arrowhead,
+  type Edges,
+  type FillStyle,
+  type Sloppiness,
+  type StrokeStyle,
   type TextAlign,
   type TextElement,
+  type VideoElement,
 } from './types'
 
 export {
@@ -67,6 +75,32 @@ export { type ApplyOptions, BoardStore } from './store'
 export { elementsFromMarkdown, formulasFromMarkdown } from './markdown'
 
 export { boardrawToSvg, parseBoardraw, serializeBoardraw } from './boardraw'
+
+export {
+  expandSelectionToGroups,
+  getElementsInGroup,
+  groupElements,
+  isElementInGroup,
+  outermostGroupId,
+  ungroupElements,
+} from './groups'
+
+export {
+  type AlignMode,
+  type DistributeAxis,
+  alignElements,
+  distributeElements,
+} from './align'
+
+export {
+  BINDING_GAP,
+  BINDING_THRESHOLD,
+  bindArrow,
+  boundEndpoint,
+  isBindableTarget,
+  pruneBindings,
+  updateBoundArrows,
+} from './binding'
 
 export {
   DEFAULT_TOOL_STYLE,
