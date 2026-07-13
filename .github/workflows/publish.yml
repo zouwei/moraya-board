@@ -50,6 +50,23 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # The published version comes from package.json, NOT the tag name — the
+      # tag only triggers this workflow. Guard against a divergence (e.g.
+      # tagging v0.7.0 on a commit whose package.json already says 0.9.0, which
+      # would silently publish 0.9.0). On a real tag push, the tag name must be
+      # v<package.json version>; otherwise fail loudly. (Skipped on manual
+      # workflow_dispatch, where the ref is a branch.)
+      - name: Verify tag matches package.json version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          PKG=$(node -p "require('./package.json').version")
+          if [ "$TAG" != "$PKG" ]; then
+            echo "::error::Tag v$TAG does not match package.json version $PKG. Bump package.json to $TAG (or tag v$PKG) so they match, then re-tag."
+            exit 1
+          fi
+          echo "Tag and package.json agree on v$PKG."
+
       # Idempotency: a re-run on an existing tag (or a manual dispatch after a
       # local publish already ran) must not hard-fail with EPUBLISHCONFLICT.
       # Skip the publish step when the version is already live on npm.
