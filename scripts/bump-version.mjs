@@ -85,7 +85,7 @@ console.log(`  ✓ package.json\n`)
 
 console.log(`Version updated to ${next}.\n`)
 console.log(`To release (tag name MUST match — the workflow enforces it):`)
-console.log(`  git add package.json && git commit -m "chore: release v${next}"`)
+console.log(`  git add . && git commit -m "chore: release v${next}"`)
 console.log(`  git tag v${next}`)
 console.log(`  git push origin main --tags     # push tag → CI OIDC publish (normal path)`)
 console.log(`  # —— if OIDC isn't set up, local fallback (prompts for OTP):`)

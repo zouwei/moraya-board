@@ -105,7 +105,7 @@ pnpm version:bump major     # 0.12.0 → 1.0.0
 pnpm version:bump 0.13.0    # set an exact version
 
 # 2. Commit + tag (name must match) + push
-git add package.json && git commit -m "chore: release v0.13.0"
+git add . && git commit -m "chore: release v0.13.0"
 git tag v0.13.0
 git push origin main --tags   # → CI publishes to npm via OIDC (provenance)
 
