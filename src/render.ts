@@ -14,6 +14,7 @@
  */
 
 import { getStroke } from 'perfect-freehand'
+import { linearPoints } from './geometry'
 import { renderFormulaHtml } from './formula'
 import { sceneMetadataBlock } from './payload'
 import { roughShapeSvg } from './rough-shape'
@@ -117,25 +118,35 @@ function renderShape(el: ShapeElement): string {
 
   // Linear elements: line / arrow (+ optional per-end arrowheads).
   if (el.kind === 'line' || el.kind === 'arrow') {
-    const x2 = el.x + el.width
-    const y2 = el.y + el.height
-    const a = Math.atan2(el.height, el.width)
+    const pts = linearPoints(el)
+    const n = pts.length
+    const p0 = pts[0]!
+    const pEnd = pts[n - 1]!
+    // Arrowhead angles come from the terminal segments (matches two-point case).
+    const aEnd = Math.atan2(pEnd.y - pts[n - 2]!.y, pEnd.x - pts[n - 2]!.x)
+    const aStart = Math.atan2(p0.y - pts[1]!.y, p0.x - pts[1]!.x)
     const hSize = Math.max(9, el.strokeWidth * 4)
     let body: string
     if (el.sloppiness) {
       body = roughShapeSvg(el, dash)
+    } else if (n > 2) {
+      const d = pts.map((p, i) => `${i ? 'L' : 'M'}${round(p.x)} ${round(p.y)}`).join(' ')
+      body = `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${el.strokeWidth}" stroke-linejoin="round" stroke-linecap="round"${dash}/>`
     } else {
-      // Keep the legacy default arrow marker when no arrowheads are specified.
+      // Two-point line keeps the legacy default arrow marker when no arrowheads
+      // are specified (backward compatible).
       const legacyMarker =
         el.kind === 'arrow' && el.endArrowhead === undefined ? ' marker-end="url(#mboard-arrow)"' : ''
-      body = `<line x1="${el.x}" y1="${el.y}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="${el.strokeWidth}"${dash}${legacyMarker}/>`
+      body = `<line x1="${el.x}" y1="${el.y}" x2="${round(pEnd.x)}" y2="${round(pEnd.y)}" stroke="${stroke}" stroke-width="${el.strokeWidth}"${dash}${legacyMarker}/>`
     }
     let heads = ''
-    if (el.endArrowhead !== undefined || el.startArrowhead !== undefined) {
+    // n>2 has no legacy marker, so an arrow needs an explicit head drawn.
+    if (el.endArrowhead !== undefined || el.startArrowhead !== undefined || (n > 2 && el.kind === 'arrow')) {
       const end = el.endArrowhead ?? (el.kind === 'arrow' ? 'arrow' : 'none')
       const start = el.startArrowhead ?? 'none'
       heads =
-        arrowheadSvg(end, x2, y2, a, hSize, stroke) + arrowheadSvg(start, el.x, el.y, a + Math.PI, hSize, stroke)
+        arrowheadSvg(end, pEnd.x, pEnd.y, aEnd, hSize, stroke) +
+        arrowheadSvg(start, p0.x, p0.y, aStart, hSize, stroke)
     }
     return `<g${rot}${opacityAttr(el)}>${body}${heads}</g>`
   }

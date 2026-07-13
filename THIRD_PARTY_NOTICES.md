@@ -10,6 +10,8 @@ adapted to @moraya/board's element model and update-op history. Derived modules
 - `src/align.ts` — align/distribute (adapted from `packages/element/src/align.ts`, `distribute.ts`)
 - `src/binding.ts` — arrow-to-shape binding (adapted from `packages/element/src/binding.ts`, simplified)
 - `src/rough-shape.ts` — hand-drawn shape options / roughness+fillStyle mapping (informed by `packages/element/src/shape.ts`; rendering via the MIT `roughjs` runtime dependency)
+- `src/container.ts` — container-bound text label model, centering + follow + cascade (adapted and simplified from `packages/element/src/textElement.ts`)
+- `src/elbow.ts` — elbow (orthogonal) arrow routing concept (greatly simplified from `packages/element/src/elbowArrow.ts`; single-jog Z route, no obstacle avoidance)
 
 ```
 MIT License

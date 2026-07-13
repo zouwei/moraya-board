@@ -15,7 +15,8 @@
  * All functions are pure; mutators return `{ before, after }` for `update` ops.
  */
 
-import { elementBBox, rectCenter, type Point, type Rect } from './geometry'
+import { reroute } from './elbow'
+import { elementBBox, linearPoints, rectCenter, type Point, type Rect } from './geometry'
 import type { ArrowBinding, BoardElement, BoardScene, ShapeElement } from './types'
 
 export const BINDING_GAP = 6
@@ -169,14 +170,38 @@ export function bindArrow(
 
 /** Recompute a linear element's bound endpoints from its bindings. */
 function reanchor(arrow: LinearShape, targets: Record<string, BoardElement | undefined>): LinearShape {
-  let p1: Point = { x: arrow.x, y: arrow.y }
-  let p2: Point = { x: arrow.x + arrow.width, y: arrow.y + arrow.height }
-  // End first (most common), then start — each aims from the other endpoint.
+  // Absolute vertices (two-point line falls out of linearPoints as [start,end]).
+  const abs = linearPoints(arrow)
+  const n = abs.length
+
+  // Elbow arrows: endpoints aim from each other (interior waypoints are stale),
+  // then the whole orthogonal route is regenerated.
+  if (arrow.elbow) {
+    let s = abs[0]!
+    let e = abs[n - 1]!
+    const endT = arrow.endBinding && targets[arrow.endBinding.elementId]
+    if (endT) e = boundEndpoint(s, endT, arrow.endBinding!.gap)
+    const startT = arrow.startBinding && targets[arrow.startBinding.elementId]
+    if (startT) s = boundEndpoint(e, startT, arrow.startBinding!.gap)
+    const base = { ...arrow, x: s.x, y: s.y, width: e.x - s.x, height: e.y - s.y }
+    delete base.points // reroute from the two endpoints, not the stale route
+    return reroute(base) as LinearShape
+  }
+
+  // Each bound endpoint aims from its neighbouring vertex toward the target.
   const endTarget = arrow.endBinding && targets[arrow.endBinding.elementId]
-  if (endTarget) p2 = boundEndpoint(p1, endTarget, arrow.endBinding!.gap)
+  if (endTarget) abs[n - 1] = boundEndpoint(abs[n - 2]!, endTarget, arrow.endBinding!.gap)
   const startTarget = arrow.startBinding && targets[arrow.startBinding.elementId]
-  if (startTarget) p1 = boundEndpoint(p2, startTarget, arrow.startBinding!.gap)
-  return { ...arrow, x: p1.x, y: p1.y, width: p2.x - p1.x, height: p2.y - p1.y }
+  if (startTarget) abs[0] = boundEndpoint(abs[1]!, startTarget, arrow.startBinding!.gap)
+  // Re-origin at the (possibly moved) first vertex; keep interior vertices put.
+  const ox = abs[0]!.x
+  const oy = abs[0]!.y
+  const last = abs[n - 1]!
+  const next: LinearShape = { ...arrow, x: ox, y: oy, width: last.x - ox, height: last.y - oy }
+  if (arrow.points && arrow.points.length >= 2) {
+    next.points = abs.map((p) => [p.x - ox, p.y - oy] as [number, number])
+  }
+  return next
 }
 
 const near = (a: number, b: number) => Math.abs(a - b) < 0.25

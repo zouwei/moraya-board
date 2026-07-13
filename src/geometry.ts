@@ -16,6 +16,7 @@
 import type {
   BoardElement,
   FormulaElement,
+  ShapeElement,
   StrokeElement,
   TextElement,
 } from './types'
@@ -45,6 +46,20 @@ function estimatedSize(el: TextElement | FormulaElement): {
 }
 
 /** Axis-aligned bounding box in scene coordinates (ignores rotation). */
+/**
+ * Absolute vertices of a linear shape (line/arrow). Defaults to the two-point
+ * segment (x,y)→(x+width,y+height) when the element has no explicit `points`.
+ */
+export function linearPoints(el: ShapeElement): Point[] {
+  if (el.points && el.points.length >= 2) {
+    return el.points.map(([px, py]) => ({ x: el.x + px, y: el.y + py }))
+  }
+  return [
+    { x: el.x, y: el.y },
+    { x: el.x + el.width, y: el.y + el.height },
+  ]
+}
+
 export function elementBBox(el: BoardElement): Rect {
   switch (el.type) {
     case 'stroke': {
@@ -67,7 +82,24 @@ export function elementBBox(el: BoardElement): Rect {
         height: maxY - minY + el.size,
       }
     }
-    case 'shape':
+    case 'shape': {
+      // Multi-point line/arrow: normalized bbox over all vertices.
+      if ((el.kind === 'line' || el.kind === 'arrow') && el.points && el.points.length >= 2) {
+        const pts = linearPoints(el)
+        let minX = Infinity
+        let minY = Infinity
+        let maxX = -Infinity
+        let maxY = -Infinity
+        for (const { x, y } of pts) {
+          if (x < minX) minX = x
+          if (x > maxX) maxX = x
+          if (y < minY) minY = y
+          if (y > maxY) maxY = y
+        }
+        return { x: minX, y: minY, width: maxX - minX, height: maxY - minY }
+      }
+      return { x: el.x, y: el.y, width: el.width, height: el.height }
+    }
     case 'image':
     case 'video':
     case 'audio':
@@ -170,10 +202,12 @@ export function hitTest(el: BoardElement, p: Point, tolerance = 4): boolean {
     })
     if (!outer) return false
     if (el.kind === 'line' || el.kind === 'arrow') {
-      // Treat as the segment (x,y)→(x+w,y+h).
-      const a = { x: el.x, y: el.y }
-      const b = { x: el.x + el.width, y: el.y + el.height }
-      return distToSegmentSq(local, a, b) <= band * band
+      // Nearest of the polyline's segments (two-point line falls out of this).
+      const pts = linearPoints(el)
+      for (let i = 0; i < pts.length - 1; i++) {
+        if (distToSegmentSq(local, pts[i]!, pts[i + 1]!) <= band * band) return true
+      }
+      return false
     }
     const innerHit = pointInRect(local, {
       x: bbox.x + band,

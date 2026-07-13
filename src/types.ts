@@ -112,6 +112,19 @@ export interface ShapeElement extends BoardElementBase {
   /** Endpoint decorations (line/arrow). Undefined arrow keeps the default marker. */
   startArrowhead?: Arrowhead
   endArrowhead?: Arrowhead
+  /**
+   * Multi-point polyline vertices (line/arrow only), relative to (x,y) with
+   * `points[0] === [0,0]`. Absent = the straight segment (x,y)→(x+width,y+height).
+   * By convention `points[last]` equals `[width, height]`, so the two endpoints
+   * are always the first/last vertex.
+   */
+  points?: Array<[number, number]>
+  /**
+   * Elbow (orthogonal) arrow: `points` is an auto-generated right-angle route
+   * between the two endpoints, recomputed on move/bind. Interior vertices are
+   * not user-editable while this is set.
+   */
+  elbow?: boolean
 }
 
 /** Horizontal text alignment (multi-line). Omitted = left. */

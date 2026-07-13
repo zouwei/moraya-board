@@ -13,6 +13,7 @@
  * `size`, shapes use `strokeWidth`) so one 3-way control drives both.
  */
 
+import { reroute } from './elbow'
 import type {
   Arrowhead,
   BoardElement,
@@ -80,6 +81,8 @@ export interface ToolStyle {
   edges: Edges
   /** Line/arrow: end decoration. */
   arrowhead: Arrowhead
+  /** Line/arrow: orthogonal (right-angle) routing. */
+  elbow: boolean
 }
 
 export const DEFAULT_TOOL_STYLE: ToolStyle = {
@@ -96,6 +99,7 @@ export const DEFAULT_TOOL_STYLE: ToolStyle = {
   sloppiness: 0,
   edges: 'sharp',
   arrowhead: 'arrow',
+  elbow: false,
 }
 
 /** The style controls a given surface exposes. */
@@ -113,6 +117,7 @@ export type StyleProp =
   | 'sloppiness'
   | 'edges'
   | 'arrowhead'
+  | 'elbow'
 
 /**
  * Which controls a tool's panel shows (defaults for the next element). This is
@@ -129,7 +134,7 @@ export function toolStyleProps(tool: string): StyleProp[] {
       return ['color', 'fill', 'fillStyle', 'strokeWidth', 'strokeStyle', 'sloppiness', 'edges', 'opacity']
     case 'line':
     case 'arrow':
-      return ['color', 'strokeWidth', 'strokeStyle', 'sloppiness', 'arrowhead', 'opacity']
+      return ['color', 'strokeWidth', 'strokeStyle', 'sloppiness', 'arrowhead', 'elbow', 'opacity']
     case 'text':
       return ['color', 'fontFamily', 'fontSize', 'textAlign', 'opacity']
     case 'formula':
@@ -150,7 +155,7 @@ export function elementStyleProps(el: BoardElement): StyleProp[] {
     case 'shape':
       return el.kind === 'rect' || el.kind === 'ellipse' || el.kind === 'diamond'
         ? ['color', 'fill', 'fillStyle', 'strokeWidth', 'strokeStyle', 'sloppiness', 'edges', 'opacity']
-        : ['color', 'strokeWidth', 'strokeStyle', 'sloppiness', 'arrowhead', 'opacity']
+        : ['color', 'strokeWidth', 'strokeStyle', 'sloppiness', 'arrowhead', 'elbow', 'opacity']
     case 'text':
       return ['color', 'fontFamily', 'fontSize', 'textAlign', 'opacity']
     case 'formula':
@@ -202,6 +207,12 @@ export function applyStyle(el: BoardElement, style: Partial<ToolStyle>): BoardEl
     if (style.arrowhead !== undefined && (out.kind === 'line' || out.kind === 'arrow')) {
       out.endArrowhead = style.arrowhead
     }
+    if (style.elbow !== undefined && (out.kind === 'line' || out.kind === 'arrow')) {
+      // Setting elbow regenerates the orthogonal route so the element stays
+      // self-consistent; clearing it keeps the current points (now editable).
+      if (style.elbow) return reroute({ ...out, elbow: true })
+      delete out.elbow
+    }
   }
   if (style.fontSize !== undefined && (out.type === 'text' || out.type === 'formula')) {
     out.fontSize = style.fontSize
@@ -228,6 +239,7 @@ export function readStyle(el: BoardElement): Partial<ToolStyle> {
     s.edges = el.edges ?? 'sharp'
     if (el.kind === 'line' || el.kind === 'arrow') {
       s.arrowhead = el.endArrowhead ?? (el.kind === 'arrow' ? 'arrow' : 'none')
+      s.elbow = el.elbow ?? false
     }
   } else if (el.type === 'text') {
     s.fontSize = el.fontSize

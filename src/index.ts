@@ -47,6 +47,7 @@ export {
   type Rect,
   elementBBox,
   hitTest,
+  linearPoints,
   rectCenter,
   rectHits,
   rectsIntersect,
@@ -101,6 +102,16 @@ export {
   pruneBindings,
   updateBoundArrows,
 } from './binding'
+
+export {
+  centeredIn,
+  isContainerTarget,
+  labelOf,
+  pruneContainerLabels,
+  updateContainerLabels,
+} from './container'
+
+export { reroute, routeElbow } from './elbow'
 
 export {
   DEFAULT_TOOL_STYLE,

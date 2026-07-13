@@ -77,8 +77,12 @@ function drawable(el: ShapeElement) {
       )
     }
     case 'line':
-    case 'arrow':
+    case 'arrow': {
+      if (el.points && el.points.length > 2) {
+        return g.linearPath(el.points.map(([px, py]) => [x + px, y + py] as [number, number]), o)
+      }
       return g.line(x, y, x + w, y + h, o)
+    }
   }
 }
 
