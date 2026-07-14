@@ -48,9 +48,15 @@ function opacityAttr(el: BoardElement): string {
 }
 
 function transformAttr(el: BoardElement, cx: number, cy: number): string {
-  return el.rotation
-    ? ` transform="rotate(${(el.rotation * 180) / Math.PI} ${cx} ${cy})"`
-    : ''
+  const parts: string[] = []
+  if (el.rotation) parts.push(`rotate(${(el.rotation * 180) / Math.PI} ${cx} ${cy})`)
+  if (el.flipX || el.flipY) {
+    // Mirror around the bbox center: translate → scale(±1) → translate back.
+    const sx = el.flipX ? -1 : 1
+    const sy = el.flipY ? -1 : 1
+    parts.push(`translate(${round(cx)} ${round(cy)}) scale(${sx} ${sy}) translate(${round(-cx)} ${round(-cy)})`)
+  }
+  return parts.length ? ` transform="${parts.join(' ')}"` : ''
 }
 
 const round = (n: number): number => Math.round(n * 100) / 100

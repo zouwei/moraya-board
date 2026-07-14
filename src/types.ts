@@ -40,6 +40,15 @@ export interface BoardElementBase {
    * Excalidraw grouping model. Selecting any member selects the whole group.
    */
   groupIds?: string[]
+  /**
+   * Locked: still rendered, but excluded from marquee/erase and not
+   * movable/resizable/deletable until unlocked. Omitted = unlocked.
+   */
+  locked?: boolean
+  /** Mirror horizontally around the bbox center (visual only). Omitted = no. */
+  flipX?: boolean
+  /** Mirror vertically around the bbox center (visual only). Omitted = no. */
+  flipY?: boolean
 }
 
 /**
