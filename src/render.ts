@@ -16,6 +16,7 @@
 import { getStroke } from 'perfect-freehand'
 import { linearPoints } from './geometry'
 import { renderFormulaHtml } from './formula'
+import { frameClipDefs, frameClipMap } from './frame'
 import { sceneMetadataBlock } from './payload'
 import { roughShapeSvg } from './rough-shape'
 import type {
@@ -478,13 +479,20 @@ export function renderSceneToSvg(
     byType.set(el.type, list)
   }
 
+  // Frame content is clipped to its frame's bounds.
+  const clipMap = frameClipMap(scene)
+  const clipDefs = frameClipDefs(scene)
+  const paint = (el: BoardElement) => {
+    const body = renderElement(el, options.customRenderers)
+    const fid = clipMap.get(el.id)
+    return fid ? `<g clip-path="url(#mboard-fclip-${fid})">${body}</g>` : body
+  }
+
   const groups = LAYER_ORDER.map((type) => {
     const list = byType.get(type)
     if (!list || list.length === 0) return ''
     const sorted = [...list].sort((a, b) => (a.z ?? 0) - (b.z ?? 0))
-    return `<g class="${GROUP[type]}">${sorted
-      .map((el) => renderElement(el, options.customRenderers))
-      .join('')}</g>`
+    return `<g class="${GROUP[type]}">${sorted.map(paint).join('')}</g>`
   }).join('')
 
   const metadata = options.embedScene === false ? '' : sceneMetadataBlock(scene)
@@ -493,6 +501,7 @@ export function renderSceneToSvg(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">` +
     metadata +
     ARROW_MARKER +
+    clipDefs +
     bg +
     groups +
     `</svg>`

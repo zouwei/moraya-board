@@ -119,7 +119,7 @@ export {
 
 export { reroute, routeElbow } from './elbow'
 
-export { frameChildren, isFrame } from './frame'
+export { frameChildren, frameClipDefs, frameClipMap, isFrame } from './frame'
 
 export {
   alignmentSnap,
