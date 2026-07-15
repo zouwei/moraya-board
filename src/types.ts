@@ -15,6 +15,15 @@
 export const SCENE_TYPE = 'moraya-board' as const
 export const SCENE_VERSION = 1 as const
 
+/** JSON-serializable value; the payload a `CustomElement` may carry. */
+export type JsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | { [key: string]: JsonValue }
+
 /** Properties shared by every element on the canvas. */
 export interface BoardElementBase {
   /** Stable unique id (crypto.randomUUID() at creation time). */
@@ -171,6 +180,14 @@ export interface FormulaElement extends BoardElementBase {
   measured?: Measured
 }
 
+/** Visible sub-region of an image's source, as fractions [0,1] of the natural image. */
+export interface ImageCrop {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
 export interface ImageElement extends BoardElementBase {
   type: 'image'
   /** data: URI (self-contained) or a path relative to the .mboard.svg file. */
@@ -178,6 +195,8 @@ export interface ImageElement extends BoardElementBase {
   width: number
   height: number
   alt?: string
+  /** Source crop; absent = the whole image is shown. */
+  crop?: ImageCrop
 }
 
 /**
@@ -220,6 +239,48 @@ export interface AudioElement extends BoardElementBase {
   loop?: boolean
 }
 
+/**
+ * A named rectangular partition for organizing the board (Excalidraw frames).
+ * Rendered behind all content as a labeled border; moving it carries the
+ * elements inside it. v1 does not clip content to the frame bounds.
+ */
+export interface FrameElement extends BoardElementBase {
+  type: 'frame'
+  width: number
+  height: number
+  /** Label shown on the frame's tab (host may default it, e.g. "Frame 1"). */
+  name?: string
+}
+
+/**
+ * A host-defined element the core persists but never interprets. Products
+ * built on the shared board format (e.g. Moraya Poems' 田字格 cells and
+ * poem↔illustration bindings) attach domain data here without the core
+ * growing product-specific concepts.
+ *
+ * `kind` is namespaced by the host (e.g. `"poem.tianzige.cell"`) so custom
+ * nodes from different products never collide on a shared canvas. The core
+ * treats `data` as opaque JSON: it round-trips it through `.mboard.svg`,
+ * derives the bbox from width/height, and — in static SVG export — draws a
+ * neutral placeholder unless the host supplies a per-kind renderer (see
+ * CustomRenderers in render.ts). Live editors render custom nodes in their
+ * own canvas layer; the core never needs to understand `data`.
+ *
+ * Additive like `video`/`audio`: SCENE_VERSION stays 1, so boards WITHOUT
+ * custom nodes remain byte-compatible with older readers; a board that DOES
+ * contain them is view-rejected wholesale by pre-0.17.0 readers.
+ */
+export interface CustomElement extends BoardElementBase {
+  type: 'custom'
+  /** Host-namespaced discriminator, e.g. `"poem.tianzige.cell"`. */
+  kind: string
+  /** Bounding-box size in scene units (drives selection / hit-test / layout). */
+  width: number
+  height: number
+  /** Opaque host payload; the core never reads into it. */
+  data: JsonValue
+}
+
 export type BoardElement =
   | StrokeElement
   | ShapeElement
@@ -228,6 +289,8 @@ export type BoardElement =
   | ImageElement
   | VideoElement
   | AudioElement
+  | FrameElement
+  | CustomElement
 
 export type BoardElementType = BoardElement['type']
 

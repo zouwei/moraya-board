@@ -82,6 +82,38 @@ non-media boards remain readable by older (<0.8.0) readers; a board that
 *contains* a media element is rejected wholesale by pre-0.8.0 readers
 (`isBoardScene` hard-rejects unknown element types).
 
+### Custom elements (since 0.17.0)
+
+A `custom` element lets a host persist a domain object the core does **not**
+interpret, so products built on the shared board format can attach their own
+data without the core growing product-specific concepts:
+
+```ts
+const cell: CustomElement = {
+  id, type: 'custom', x, y, width, height,
+  kind: 'poem.tianzige.cell',            // host-namespaced discriminator
+  data: { char: '春', pinyin: 'chūn' },  // opaque JSON; the core never reads it
+}
+```
+
+- **Round-trip**: `data` is opaque JSON, persisted losslessly through the
+  `.mboard.svg` payload. The core never reads into it.
+- **Geometry / selection**: bbox, hit-test, snap and layout use `width`/`height`
+  like any boxed element.
+- **Rendering**: in a static `.mboard.svg` the core draws a neutral dashed
+  placeholder labeled with `kind`, so unknown custom nodes stay visible in any
+  viewer. A host can supply richer static output per kind via
+  `renderSceneToSvg(scene, { customRenderers: { 'poem.tianzige.cell': el => … } })`
+  — the host owns escaping the returned markup. Live editors render custom
+  nodes in their own canvas layer and never need a renderer here.
+- **Namespacing**: `kind` is host-namespaced (e.g. `poem.*`) so custom nodes
+  from different products never collide on a shared canvas.
+
+Forward-compat note: `custom` is additive and keeps `SCENE_VERSION = 1`, so
+boards without custom nodes remain readable by older (<0.17.0) readers; a board
+that *contains* one is rejected wholesale by pre-0.17.0 readers (`isBoardScene`
+hard-rejects unknown element types), same trade-off as media types.
+
 ## Development
 
 ```bash

@@ -18,8 +18,12 @@ export {
   type BoardElementType,
   type BoardScene,
   type AudioElement,
+  type CustomElement,
   type FormulaElement,
+  type FrameElement,
+  type ImageCrop,
   type ImageElement,
+  type JsonValue,
   type Measured,
   type ShapeElement,
   type ShapeKind,
@@ -56,6 +60,8 @@ export {
 } from './geometry'
 
 export {
+  type CustomRenderer,
+  type CustomRenderers,
   type RenderSceneOptions,
   escapeXml,
   renderElement,
@@ -112,6 +118,10 @@ export {
 } from './container'
 
 export { reroute, routeElbow } from './elbow'
+
+export { frameChildren, isFrame } from './frame'
+
+export { alignmentSnap, type AlignGuide, type AlignResult } from './snap'
 
 export {
   DEFAULT_TOOL_STYLE,

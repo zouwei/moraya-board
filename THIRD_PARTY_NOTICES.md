@@ -12,6 +12,8 @@ adapted to @moraya/board's element model and update-op history. Derived modules
 - `src/rough-shape.ts` — hand-drawn shape options / roughness+fillStyle mapping (informed by `packages/element/src/shape.ts`; rendering via the MIT `roughjs` runtime dependency)
 - `src/container.ts` — container-bound text label model, centering + follow + cascade (adapted and simplified from `packages/element/src/textElement.ts`)
 - `src/elbow.ts` — elbow (orthogonal) arrow routing concept (greatly simplified from `packages/element/src/elbowArrow.ts`; single-jog Z route, no obstacle avoidance)
+- `src/frame.ts` — frame membership-by-containment concept (adapted and simplified from `packages/element/src/frame.ts`; no persisted frameId back-reference, no clipping)
+- `src/snap.ts` — object-alignment snapping concept (adapted and simplified from `packages/element/src/snapping.ts`; edge/center snap + guide lines, no gap/distribution snaps)
 
 ```
 MIT License

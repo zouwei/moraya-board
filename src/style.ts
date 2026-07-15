@@ -164,6 +164,11 @@ export function elementStyleProps(el: BoardElement): StyleProp[] {
     case 'video':
     case 'audio':
       return ['opacity']
+    case 'frame':
+      return ['color', 'opacity']
+    case 'custom':
+      // The host owns domain styling; the core only exposes generic opacity.
+      return ['opacity']
   }
 }
 

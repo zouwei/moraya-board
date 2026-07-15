@@ -103,6 +103,8 @@ export function elementBBox(el: BoardElement): Rect {
     case 'image':
     case 'video':
     case 'audio':
+    case 'frame':
+    case 'custom':
       return { x: el.x, y: el.y, width: el.width, height: el.height }
     case 'text':
     case 'formula': {
@@ -191,6 +193,22 @@ export function hitTest(el: BoardElement, p: Point, tolerance = 4): boolean {
   if (el.type === 'stroke') return hitStroke(el, local, tolerance)
 
   const bbox = elementBBox(el)
+  if (el.type === 'frame') {
+    // Selectable by its border band or its label tab only — clicks inside the
+    // frame fall through to the content drawn on top of it.
+    const band = 1.5 / 2 + tolerance
+    const label = pointInRect(local, { x: bbox.x, y: bbox.y - 20, width: Math.min(bbox.width, 160), height: 20 })
+    if (label) return true
+    const outer = pointInRect(local, { x: bbox.x - band, y: bbox.y - band, width: bbox.width + band * 2, height: bbox.height + band * 2 })
+    if (!outer) return false
+    const inner = pointInRect(local, {
+      x: bbox.x + band,
+      y: bbox.y + band,
+      width: Math.max(0, bbox.width - band * 2),
+      height: Math.max(0, bbox.height - band * 2),
+    })
+    return !inner
+  }
   if (el.type === 'shape' && el.fill === undefined) {
     // Outline-only hit: inside the outer band but outside the inner rect.
     const band = el.strokeWidth / 2 + tolerance

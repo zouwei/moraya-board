@@ -23,13 +23,25 @@ import type {
   AudioElement,
   BoardElement,
   BoardScene,
+  CustomElement,
   FormulaElement,
+  FrameElement,
   ImageElement,
   ShapeElement,
   StrokeElement,
   TextElement,
   VideoElement,
 } from './types'
+
+/**
+ * A host-supplied renderer for one custom-node `kind`, producing the SVG body
+ * for that element in a static `.mboard.svg` export. The host owns the safety
+ * of the returned markup (escape/sanitize any user-derived text). When no
+ * renderer is registered for a kind, the core draws a neutral placeholder.
+ */
+export type CustomRenderer = (el: CustomElement) => string
+/** Map of custom-node `kind` → renderer, keyed by the host-namespaced string. */
+export type CustomRenderers = Record<string, CustomRenderer>
 
 /** Escape text content / attribute values for safe inclusion in SVG/XML. */
 export function escapeXml(s: string): string {
@@ -221,6 +233,22 @@ function renderFormula(el: FormulaElement): string {
 function renderImage(el: ImageElement): string {
   const rot = transformAttr(el, el.x + el.width / 2, el.y + el.height / 2)
   const alt = el.alt ? ` aria-label="${escapeXml(el.alt)}"` : ''
+  const c = el.crop
+  if (c && c.width > 0 && c.height > 0) {
+    // Draw the full source scaled so the crop region maps onto (x,y,w,h), then
+    // clip to (x,y,w,h). preserveAspectRatio="none" lets the crop fill the box.
+    const fullW = el.width / c.width
+    const fullH = el.height / c.height
+    const imgX = el.x - c.x * fullW
+    const imgY = el.y - c.y * fullH
+    const clipId = `mboard-crop-${el.id}`
+    return (
+      `<g${alt}${rot}${opacityAttr(el)}>` +
+      `<clipPath id="${clipId}"><rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}"/></clipPath>` +
+      `<image href="${escapeXml(el.src)}" x="${round(imgX)}" y="${round(imgY)}" width="${round(fullW)}" height="${round(fullH)}" preserveAspectRatio="none" clip-path="url(#${clipId})"/>` +
+      `</g>`
+    )
+  }
   return `<image href="${escapeXml(el.src)}" x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}"${alt}${rot}${opacityAttr(el)}/>`
 }
 
@@ -328,7 +356,37 @@ export function safeUrl(url: string | undefined): string | null {
   return /^(https?|mailto|tel)$/i.test(scheme) ? trimmed : null
 }
 
-function renderShapeOf(el: BoardElement): string {
+function renderFrame(el: FrameElement): string {
+  const rot = transformAttr(el, el.x + el.width / 2, el.y + el.height / 2)
+  const name = el.name ?? 'Frame'
+  const stroke = el.color ?? '#adb5bd'
+  return (
+    `<g class="mboard-frame"${rot}${opacityAttr(el)}>` +
+    `<rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" fill="none" stroke="${stroke}" stroke-width="1.5" rx="6"/>` +
+    `<text x="${round(el.x + 2)}" y="${round(el.y - 6)}" font-size="13" fill="${stroke}" font-family="${DEFAULT_TEXT_FONT}">${escapeXml(name)}</text>` +
+    `</g>`
+  )
+}
+
+/**
+ * Custom node → SVG. If the host registered a renderer for this `kind`, defer
+ * to it (the host owns escaping); otherwise draw a neutral dashed placeholder
+ * so unknown custom nodes stay visible and the `.mboard.svg` renders in any
+ * viewer without host cooperation.
+ */
+function renderCustom(el: CustomElement, renderers?: CustomRenderers): string {
+  const host = renderers?.[el.kind]
+  if (host) return host(el)
+  const rot = transformAttr(el, el.x + el.width / 2, el.y + el.height / 2)
+  return (
+    `<g class="mboard-custom" data-kind="${escapeXml(el.kind)}"${rot}${opacityAttr(el)}>` +
+    `<rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" fill="none" stroke="#adb5bd" stroke-width="1" stroke-dasharray="4 4" rx="4"/>` +
+    `<text x="${round(el.x + 4)}" y="${round(el.y + 14)}" font-size="11" fill="#adb5bd" font-family="${DEFAULT_TEXT_FONT}">${escapeXml(el.kind)}</text>` +
+    `</g>`
+  )
+}
+
+function renderShapeOf(el: BoardElement, renderers?: CustomRenderers): string {
   switch (el.type) {
     case 'stroke':
       return renderStroke(el)
@@ -344,11 +402,15 @@ function renderShapeOf(el: BoardElement): string {
       return renderVideo(el)
     case 'audio':
       return renderAudio(el)
+    case 'frame':
+      return renderFrame(el)
+    case 'custom':
+      return renderCustom(el, renderers)
   }
 }
 
-export function renderElement(el: BoardElement): string {
-  const body = renderShapeOf(el)
+export function renderElement(el: BoardElement, renderers?: CustomRenderers): string {
+  const body = renderShapeOf(el, renderers)
   const href = safeUrl(el.link)
   return href
     ? `<a href="${escapeXml(href)}" target="_blank" rel="noopener noreferrer">${body}</a>`
@@ -356,6 +418,7 @@ export function renderElement(el: BoardElement): string {
 }
 
 const GROUP: Record<BoardElement['type'], string> = {
+  frame: 'mboard-frames',
   stroke: 'mboard-strokes',
   shape: 'mboard-shapes',
   text: 'mboard-text',
@@ -363,6 +426,7 @@ const GROUP: Record<BoardElement['type'], string> = {
   image: 'mboard-images',
   video: 'mboard-videos',
   audio: 'mboard-audios',
+  custom: 'mboard-custom',
 }
 
 /**
@@ -371,6 +435,7 @@ const GROUP: Record<BoardElement['type'], string> = {
  * annotated media clip keeps its ink/labels drawn over the frame.
  */
 const LAYER_ORDER: BoardElement['type'][] = [
+  'frame',
   'image',
   'video',
   'audio',
@@ -378,6 +443,8 @@ const LAYER_ORDER: BoardElement['type'][] = [
   'shape',
   'text',
   'formula',
+  // Custom domain overlays paint on top so host annotations sit over the ink.
+  'custom',
 ]
 
 const ARROW_MARKER =
@@ -386,6 +453,12 @@ const ARROW_MARKER =
 export interface RenderSceneOptions {
   /** Embed the editable scene JSON in <metadata> (default true). */
   embedScene?: boolean
+  /**
+   * Per-kind renderers for `custom` nodes. A kind without a renderer falls
+   * back to the neutral placeholder. Absent = all custom nodes use the
+   * placeholder.
+   */
+  customRenderers?: CustomRenderers
 }
 
 /** Render a full scene to `.mboard.svg` text. */
@@ -409,7 +482,9 @@ export function renderSceneToSvg(
     const list = byType.get(type)
     if (!list || list.length === 0) return ''
     const sorted = [...list].sort((a, b) => (a.z ?? 0) - (b.z ?? 0))
-    return `<g class="${GROUP[type]}">${sorted.map(renderElement).join('')}</g>`
+    return `<g class="${GROUP[type]}">${sorted
+      .map((el) => renderElement(el, options.customRenderers))
+      .join('')}</g>`
   }).join('')
 
   const metadata = options.embedScene === false ? '' : sceneMetadataBlock(scene)

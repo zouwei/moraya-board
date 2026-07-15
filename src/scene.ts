@@ -33,18 +33,27 @@ const ELEMENT_TYPES = new Set<string>([
   'image',
   'video',
   'audio',
+  // `custom` is additive like `video`/`audio` (SCENE_VERSION stays 1); a board
+  // WITHOUT custom nodes remains byte-compatible with older readers.
+  'custom',
 ])
 
 function isElement(value: unknown): value is BoardElement {
   if (typeof value !== 'object' || value === null) return false
   const el = value as Record<string, unknown>
-  return (
-    typeof el.id === 'string' &&
-    typeof el.x === 'number' &&
-    typeof el.y === 'number' &&
-    typeof el.type === 'string' &&
-    ELEMENT_TYPES.has(el.type)
-  )
+  if (
+    typeof el.id !== 'string' ||
+    typeof el.x !== 'number' ||
+    typeof el.y !== 'number' ||
+    typeof el.type !== 'string' ||
+    !ELEMENT_TYPES.has(el.type)
+  ) {
+    return false
+  }
+  // Custom nodes must carry a string `kind`; without it the placeholder
+  // renderer and bbox have nothing to key on. Other fields stay opaque.
+  if (el.type === 'custom' && typeof el.kind !== 'string') return false
+  return true
 }
 
 /**
