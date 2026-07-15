@@ -73,6 +73,16 @@ describe('distributionSnap', () => {
     expect(res.dx).toBe(0)
   })
 
+  it('extends a series: matches an adjacent gap past the end', () => {
+    // A x0..40, B x80..120 → gap 40. Drop M (40 wide) to the right of B; the
+    // same-gap position is x = 120 + 40 = 160. Drag near it (x=157) → snap +3.
+    const A = r(0, 0, 40, 30)
+    const B = r(80, 0, 40, 30)
+    const res = distributionSnap(r(157, 0, 40, 30), [A, B], 6)
+    expect(res.dx).toBe(3)
+    expect(res.guides[0]?.gaps).toContainEqual([120, 160]) // the new equal gap
+  })
+
   it('distributes vertically too', () => {
     const top = r(0, 0, 30, 40)
     const bot = r(0, 160, 30, 40)

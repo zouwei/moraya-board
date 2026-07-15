@@ -104,20 +104,41 @@ function snapAxisGap(
 ): { d: number; gaps: Array<[number, number]> } | null {
   const mSize = ax.size(m)
   const mPos = ax.pos(m)
-  let best: { d: number; gaps: Array<[number, number]> } | null = null
+  const cands: Array<{ target: number; gaps: Array<[number, number]> }> = []
+
+  // Case 1 — centered between two in-line others (equal gaps on both sides).
   for (const a of inline) {
     for (const b of inline) {
       if (a === b) continue
       const aTrail = ax.trail(a)
       const bLead = ax.lead(b)
       if (aTrail >= bLead) continue // a must be fully "before" b
-      // Center m in the [aTrail, bLead] gap → equal gaps on both sides.
       const target = (aTrail + bLead - mSize) / 2
       if (target < aTrail || target + mSize > bLead) continue // m wouldn't fit
-      const d = target - mPos
-      if (Math.abs(d) <= threshold && (!best || Math.abs(d) < Math.abs(best.d))) {
-        best = { d, gaps: [[aTrail, target], [target + mSize, bLead]] }
-      }
+      cands.push({ target, gaps: [[aTrail, target], [target + mSize, bLead]] })
+    }
+  }
+
+  // Case 2 — extend a series: an adjacent pair's gap, repeated past either end.
+  const sorted = [...inline].sort((x, y) => ax.lead(x) - ax.lead(y))
+  for (let i = 0; i < sorted.length - 1; i++) {
+    const a = sorted[i]!
+    const b = sorted[i + 1]!
+    const aTrail = ax.trail(a)
+    const bLead = ax.lead(b)
+    const g = bLead - aTrail
+    if (g <= 0) continue
+    const tR = ax.trail(b) + g // m to the right of b, same gap
+    cands.push({ target: tR, gaps: [[aTrail, bLead], [ax.trail(b), tR]] })
+    const tL = ax.lead(a) - g - mSize // m to the left of a, same gap
+    cands.push({ target: tL, gaps: [[tL + mSize, ax.lead(a)], [aTrail, bLead]] })
+  }
+
+  let best: { d: number; gaps: Array<[number, number]> } | null = null
+  for (const c of cands) {
+    const d = c.target - mPos
+    if (Math.abs(d) <= threshold && (!best || Math.abs(d) < Math.abs(best.d))) {
+      best = { d, gaps: c.gaps }
     }
   }
   return best
