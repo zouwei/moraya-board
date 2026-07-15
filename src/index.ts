@@ -121,7 +121,14 @@ export { reroute, routeElbow } from './elbow'
 
 export { frameChildren, isFrame } from './frame'
 
-export { alignmentSnap, type AlignGuide, type AlignResult } from './snap'
+export {
+  alignmentSnap,
+  distributionSnap,
+  type AlignGuide,
+  type AlignResult,
+  type DistributionResult,
+  type GapGuide,
+} from './snap'
 
 export {
   DEFAULT_TOOL_STYLE,

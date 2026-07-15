@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import type { Rect } from '../geometry'
-import { alignmentSnap } from '../snap'
+import { alignmentSnap, distributionSnap } from '../snap'
 
 const r = (x: number, y: number, w = 40, h = 30): Rect => ({ x, y, width: w, height: h })
 
@@ -44,5 +44,41 @@ describe('alignmentSnap', () => {
     // spans y 0 (other top) … 120 (moving bottom)
     expect(g.start).toBe(0)
     expect(g.end).toBe(120)
+  })
+})
+
+describe('distributionSnap', () => {
+  // A at x0..40, C at x160..200, same row (y 0..30). B (40 wide) dragged between.
+  const A = r(0, 0, 40, 30)
+  const C = r(160, 0, 40, 30)
+
+  it('centers the moving box between two in-line neighbors (equal gaps)', () => {
+    // Ideal center: gap on each side = (160-40-40)/2 = 40 → B.x = 40+40 = 80.
+    // Drag B to x=83 (3 off) → snaps to 80.
+    const res = distributionSnap(r(83, 0, 40, 30), [A, C], 6)
+    expect(res.dx).toBe(-3)
+    expect(res.dy).toBe(0)
+    expect(res.guides).toHaveLength(1)
+    expect(res.guides[0]).toMatchObject({ axis: 'x', gaps: [[40, 80], [120, 160]] })
+  })
+
+  it('does not snap when out of threshold', () => {
+    const res = distributionSnap(r(120, 0, 40, 30), [A, C], 6) // far from center 80
+    expect(res).toEqual({ dx: 0, dy: 0, guides: [] })
+  })
+
+  it('ignores neighbors not in line (no vertical overlap)', () => {
+    const far = r(160, 500, 40, 30) // C moved to a different row
+    const res = distributionSnap(r(83, 0, 40, 30), [A, far], 6)
+    expect(res.dx).toBe(0)
+  })
+
+  it('distributes vertically too', () => {
+    const top = r(0, 0, 30, 40)
+    const bot = r(0, 160, 30, 40)
+    // center y = (40+160-40)/2 = 80; drag to 78 → +2
+    const res = distributionSnap(r(0, 78, 30, 40), [top, bot], 6)
+    expect(res.dy).toBe(2)
+    expect(res.guides[0]?.axis).toBe('y')
   })
 })

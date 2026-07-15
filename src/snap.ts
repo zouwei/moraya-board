@@ -71,3 +71,74 @@ export function alignmentSnap(moving: Rect, others: Rect[], threshold = 6): Alig
   }
   return { dx, dy, guides }
 }
+
+// --- Distribution (equal-gap) snapping -----------------------------------
+
+/** An equal-gap indicator: two spans of the same length along `axis`, drawn at
+ *  perpendicular coordinate `at`. */
+export interface GapGuide {
+  axis: 'x' | 'y'
+  at: number
+  gaps: Array<[number, number]>
+}
+
+export interface DistributionResult {
+  dx: number
+  dy: number
+  guides: GapGuide[]
+}
+
+const overlapsY = (a: Rect, b: Rect) => a.y < b.y + b.height && b.y < a.y + a.height
+const overlapsX = (a: Rect, b: Rect) => a.x < b.x + b.width && b.x < a.x + a.width
+
+/**
+ * Snap the moving box, on one axis, to sit centered between two in-line others
+ * so the gaps on both sides are equal. `lead`/`trail`/`size`/`pos` project a
+ * Rect onto that axis. Returns the smallest-delta snap within `threshold`.
+ */
+function snapAxisGap(
+  m: Rect,
+  inline: Rect[],
+  ax: { lead: (r: Rect) => number; trail: (r: Rect) => number; size: (r: Rect) => number; pos: (r: Rect) => number },
+  threshold: number,
+): { d: number; gaps: Array<[number, number]> } | null {
+  const mSize = ax.size(m)
+  const mPos = ax.pos(m)
+  let best: { d: number; gaps: Array<[number, number]> } | null = null
+  for (const a of inline) {
+    for (const b of inline) {
+      if (a === b) continue
+      const aTrail = ax.trail(a)
+      const bLead = ax.lead(b)
+      if (aTrail >= bLead) continue // a must be fully "before" b
+      // Center m in the [aTrail, bLead] gap → equal gaps on both sides.
+      const target = (aTrail + bLead - mSize) / 2
+      if (target < aTrail || target + mSize > bLead) continue // m wouldn't fit
+      const d = target - mPos
+      if (Math.abs(d) <= threshold && (!best || Math.abs(d) < Math.abs(best.d))) {
+        best = { d, gaps: [[aTrail, target], [target + mSize, bLead]] }
+      }
+    }
+  }
+  return best
+}
+
+/**
+ * Equal-gap distribution snapping: while dragging, snap the moving box to sit
+ * centered between two other elements that are in line with it (overlapping on
+ * the perpendicular axis), and report the two equal gaps to draw. Pure.
+ */
+export function distributionSnap(moving: Rect, others: Rect[], threshold = 6): DistributionResult {
+  const sx = snapAxisGap(moving, others.filter((o) => overlapsY(moving, o)), {
+    lead: (r) => r.x, trail: (r) => r.x + r.width, size: (r) => r.width, pos: (r) => r.x,
+  }, threshold)
+  const sy = snapAxisGap(moving, others.filter((o) => overlapsX(moving, o)), {
+    lead: (r) => r.y, trail: (r) => r.y + r.height, size: (r) => r.height, pos: (r) => r.y,
+  }, threshold)
+  const dx = sx?.d ?? 0
+  const dy = sy?.d ?? 0
+  const guides: GapGuide[] = []
+  if (sx) guides.push({ axis: 'x', at: moving.y + dy + moving.height / 2, gaps: sx.gaps })
+  if (sy) guides.push({ axis: 'y', at: moving.x + dx + moving.width / 2, gaps: sy.gaps })
+  return { dx, dy, guides }
+}
