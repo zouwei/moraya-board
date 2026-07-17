@@ -127,6 +127,28 @@ function arrowheadSvg(kind: Arrowhead, px: number, py: number, a: number, size: 
   }
 }
 
+/**
+ * Catmull-Rom spline through `pts` → smooth cubic-bezier path `d`. Used when a
+ * multi-point line/arrow has `edges: 'round'` (curved routing). Endpoints are
+ * clamped so the curve passes through every vertex.
+ */
+function smoothPath(pts: { x: number; y: number }[]): string {
+  const n = pts.length
+  let d = `M${round(pts[0]!.x)} ${round(pts[0]!.y)}`
+  for (let i = 0; i < n - 1; i++) {
+    const p0 = pts[i - 1] ?? pts[i]!
+    const p1 = pts[i]!
+    const p2 = pts[i + 1]!
+    const p3 = pts[i + 2] ?? p2
+    const c1x = p1.x + (p2.x - p0.x) / 6
+    const c1y = p1.y + (p2.y - p0.y) / 6
+    const c2x = p2.x - (p3.x - p1.x) / 6
+    const c2y = p2.y - (p3.y - p1.y) / 6
+    d += `C${round(c1x)} ${round(c1y)} ${round(c2x)} ${round(c2y)} ${round(p2.x)} ${round(p2.y)}`
+  }
+  return d
+}
+
 function renderShape(el: ShapeElement): string {
   const stroke = el.color ?? '#1a1a1a'
   const fill = el.fill ?? 'none'
@@ -149,13 +171,18 @@ function renderShape(el: ShapeElement): string {
     if (el.sloppiness) {
       body = roughShapeSvg(el, dash)
     } else if (n > 2) {
-      const d = pts.map((p, i) => `${i ? 'L' : 'M'}${round(p.x)} ${round(p.y)}`).join(' ')
+      const d =
+        el.edges === 'round'
+          ? smoothPath(pts)
+          : pts.map((p, i) => `${i ? 'L' : 'M'}${round(p.x)} ${round(p.y)}`).join(' ')
       body = `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${el.strokeWidth}" stroke-linejoin="round" stroke-linecap="round"${dash}/>`
     } else {
       // Two-point line keeps the legacy default arrow marker when no arrowheads
       // are specified (backward compatible).
       const legacyMarker =
-        el.kind === 'arrow' && el.endArrowhead === undefined ? ' marker-end="url(#mboard-arrow)"' : ''
+        el.kind === 'arrow' && el.endArrowhead === undefined && el.startArrowhead === undefined
+          ? ' marker-end="url(#mboard-arrow)"'
+          : ''
       body = `<line x1="${el.x}" y1="${el.y}" x2="${round(pEnd.x)}" y2="${round(pEnd.y)}" stroke="${stroke}" stroke-width="${el.strokeWidth}"${dash}${legacyMarker}/>`
     }
     let heads = ''

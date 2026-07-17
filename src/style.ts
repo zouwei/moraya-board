@@ -24,6 +24,7 @@ import type {
   Sloppiness,
   StrokeStyle,
   TextAlign,
+  VerticalAlign,
 } from './types'
 
 /** Logical stroke-width buckets (a 3-way control), mapped to units per type. */
@@ -71,6 +72,8 @@ export interface ToolStyle {
   fontSize: number
   /** Text: horizontal alignment. */
   textAlign: TextAlign
+  /** Container-bound text: vertical placement within the shape. */
+  verticalAlign: VerticalAlign
   /** Shape: sketchy fill pattern (applies when sloppiness > 0). */
   fillStyle: FillStyle
   /** Shape: stroke dash pattern. */
@@ -81,6 +84,8 @@ export interface ToolStyle {
   edges: Edges
   /** Line/arrow: end decoration. */
   arrowhead: Arrowhead
+  /** Line/arrow: start decoration. */
+  startArrowhead: Arrowhead
   /** Line/arrow: orthogonal (right-angle) routing. */
   elbow: boolean
 }
@@ -94,11 +99,13 @@ export const DEFAULT_TOOL_STYLE: ToolStyle = {
   fontFamily: FONT_FAMILIES.sans,
   fontSize: FONT_SIZES.m,
   textAlign: 'left',
+  verticalAlign: 'middle',
   fillStyle: 'hachure',
   strokeStyle: 'solid',
   sloppiness: 0,
   edges: 'sharp',
   arrowhead: 'arrow',
+  startArrowhead: 'none',
   elbow: false,
 }
 
@@ -112,6 +119,7 @@ export type StyleProp =
   | 'fontFamily'
   | 'fontSize'
   | 'textAlign'
+  | 'verticalAlign'
   | 'fillStyle'
   | 'strokeStyle'
   | 'sloppiness'
@@ -157,7 +165,9 @@ export function elementStyleProps(el: BoardElement): StyleProp[] {
         ? ['color', 'fill', 'fillStyle', 'strokeWidth', 'strokeStyle', 'sloppiness', 'edges', 'opacity']
         : ['color', 'strokeWidth', 'strokeStyle', 'sloppiness', 'arrowhead', 'elbow', 'opacity']
     case 'text':
-      return ['color', 'fontFamily', 'fontSize', 'textAlign', 'opacity']
+      return el.containerId
+        ? ['color', 'fontFamily', 'fontSize', 'textAlign', 'verticalAlign', 'opacity']
+        : ['color', 'fontFamily', 'fontSize', 'textAlign', 'opacity']
     case 'formula':
       return ['color', 'opacity']
     case 'image':
@@ -212,6 +222,9 @@ export function applyStyle(el: BoardElement, style: Partial<ToolStyle>): BoardEl
     if (style.arrowhead !== undefined && (out.kind === 'line' || out.kind === 'arrow')) {
       out.endArrowhead = style.arrowhead
     }
+    if (style.startArrowhead !== undefined && (out.kind === 'line' || out.kind === 'arrow')) {
+      out.startArrowhead = style.startArrowhead
+    }
     if (style.elbow !== undefined && (out.kind === 'line' || out.kind === 'arrow')) {
       // Setting elbow regenerates the orthogonal route so the element stays
       // self-consistent; clearing it keeps the current points (now editable).
@@ -225,6 +238,9 @@ export function applyStyle(el: BoardElement, style: Partial<ToolStyle>): BoardEl
   if (out.type === 'text') {
     if (style.fontFamily !== undefined) out.fontFamily = style.fontFamily
     if (style.textAlign !== undefined) out.textAlign = style.textAlign
+    // Vertical align only means something for a container-bound label; the host
+    // repositions it via centeredIn after this returns.
+    if (style.verticalAlign !== undefined && out.containerId) out.verticalAlign = style.verticalAlign
   }
   return out
 }
@@ -244,12 +260,14 @@ export function readStyle(el: BoardElement): Partial<ToolStyle> {
     s.edges = el.edges ?? 'sharp'
     if (el.kind === 'line' || el.kind === 'arrow') {
       s.arrowhead = el.endArrowhead ?? (el.kind === 'arrow' ? 'arrow' : 'none')
+      s.startArrowhead = el.startArrowhead ?? 'none'
       s.elbow = el.elbow ?? false
     }
   } else if (el.type === 'text') {
     s.fontSize = el.fontSize
     s.fontFamily = el.fontFamily ?? FONT_FAMILIES.sans
     s.textAlign = el.textAlign ?? 'left'
+    if (el.containerId) s.verticalAlign = el.verticalAlign ?? 'middle'
   } else if (el.type === 'formula') {
     s.fontSize = el.fontSize
   }

@@ -35,6 +35,7 @@ export {
   type Sloppiness,
   type StrokeStyle,
   type TextAlign,
+  type VerticalAlign,
   type TextElement,
   type VideoElement,
 } from './types'

@@ -26,12 +26,21 @@ export function isContainerTarget(el: BoardElement): boolean {
   )
 }
 
-/** Top-left position that centers `text` inside `container` (uses measured size). */
+/**
+ * Top-left position that places `text` inside `container` (uses measured size).
+ * Horizontally always centered; vertically honors `text.verticalAlign`
+ * (top / middle / bottom), defaulting to middle.
+ */
 export function centeredIn(text: TextElement, container: BoardElement): { x: number; y: number } {
-  const c = rectCenter(elementBBox(container))
+  const box = elementBBox(container)
+  const c = rectCenter(box)
   const w = text.measured?.width ?? 0
   const h = text.measured?.height ?? 0
-  return { x: c.x - w / 2, y: c.y - h / 2 }
+  const pad = 6
+  const va = text.verticalAlign ?? 'middle'
+  const y =
+    va === 'top' ? box.y + pad : va === 'bottom' ? box.y + box.height - h - pad : c.y - h / 2
+  return { x: c.x - w / 2, y }
 }
 
 const near = (a: number, b: number) => Math.abs(a - b) < 0.25

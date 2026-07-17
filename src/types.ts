@@ -147,6 +147,8 @@ export interface ShapeElement extends BoardElementBase {
 
 /** Horizontal text alignment (multi-line). Omitted = left. */
 export type TextAlign = 'left' | 'center' | 'right'
+/** Vertical placement of a container-bound label within its shape. */
+export type VerticalAlign = 'top' | 'middle' | 'bottom'
 
 export interface TextElement extends BoardElementBase {
   type: 'text'
@@ -157,6 +159,8 @@ export interface TextElement extends BoardElementBase {
   fontFamily?: string
   /** Horizontal alignment for multi-line text; omitted = left. */
   textAlign?: TextAlign
+  /** Vertical placement inside the bound container; omitted = middle. */
+  verticalAlign?: VerticalAlign
   /**
    * Bound container: this text is a label centered inside the shape with this
    * id, following it on move/resize and deleted with it. Omitted = free text.
