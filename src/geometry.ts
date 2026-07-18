@@ -83,8 +83,14 @@ export function elementBBox(el: BoardElement): Rect {
       }
     }
     case 'shape': {
-      // Multi-point line/arrow: normalized bbox over all vertices.
-      if ((el.kind === 'line' || el.kind === 'arrow') && el.points && el.points.length >= 2) {
+      // Line/arrow: normalized bbox over the endpoints/vertices. Covers both the
+      // multi-point `points` form AND the plain two-point form, whose width/height
+      // are *signed* deltas (negative when drawn leftward/upward). Without this
+      // normalization a left/up-drawn arrow yields an inverted (negative-size)
+      // box that pointInRect/marquee reject — making it impossible to hit-test,
+      // select or erase. linearPoints() falls back to the two endpoints when
+      // there is no explicit `points` array.
+      if (el.kind === 'line' || el.kind === 'arrow') {
         const pts = linearPoints(el)
         let minX = Infinity
         let minY = Infinity

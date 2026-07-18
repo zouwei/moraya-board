@@ -22,6 +22,20 @@ const rect: ShapeElement = {
   strokeWidth: 2,
 }
 
+// Arrow drawn up-and-to-the-left: start (300,200) → end (100,100), so the
+// stored width/height are NEGATIVE signed deltas and there is no `points` array.
+// This is the shape that used to be impossible to erase/select.
+const upLeftArrow: ShapeElement = {
+  id: 'a1',
+  type: 'shape',
+  kind: 'arrow',
+  x: 300,
+  y: 200,
+  width: -200,
+  height: -100,
+  strokeWidth: 2,
+}
+
 const stroke: StrokeElement = {
   id: 's1',
   type: 'stroke',
@@ -42,6 +56,10 @@ describe('elementBBox', () => {
   it('should pad a stroke bbox by half the stroke size', () => {
     expect(elementBBox(stroke)).toEqual({ x: 8, y: 8, width: 104, height: 4 })
   })
+
+  it('should normalize a two-point arrow drawn up/left (signed width/height)', () => {
+    expect(elementBBox(upLeftArrow)).toEqual({ x: 100, y: 100, width: 200, height: 100 })
+  })
 })
 
 describe('hitTest', () => {
@@ -58,6 +76,18 @@ describe('hitTest', () => {
   it('should hit near a stroke segment and miss far from it', () => {
     expect(hitTest(stroke, { x: 60, y: 11 })).toBe(true)
     expect(hitTest(stroke, { x: 60, y: 80 })).toBe(false)
+  })
+
+  it('should hit a two-point arrow drawn up/left near its segment (erasable)', () => {
+    // Midpoint of the (300,200)→(100,100) segment; used to always miss because
+    // the inverted bbox rejected every query point.
+    expect(hitTest(upLeftArrow, { x: 200, y: 150 })).toBe(true)
+  })
+
+  it('should miss an up/left arrow inside its bbox but far from the segment', () => {
+    // Inside the normalized bbox yet nowhere near the diagonal — an unfilled
+    // linear shape must only hit near its stroke, not across the whole box.
+    expect(hitTest(upLeftArrow, { x: 110, y: 190 })).toBe(false)
   })
 
   it('should respect rotation when hit testing', () => {
