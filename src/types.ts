@@ -201,6 +201,12 @@ export interface ImageElement extends BoardElementBase {
   alt?: string
   /** Source crop; absent = the whole image is shown. */
   crop?: ImageCrop
+  /**
+   * Corner radius in scene px for rounded corners. Rendering clamps it to
+   * `min(width, height) / 2`, so a square image at max radius renders as a
+   * circle. Absent/0 = square corners.
+   */
+  radius?: number
 }
 
 /**

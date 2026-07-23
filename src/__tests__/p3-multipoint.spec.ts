@@ -51,6 +51,17 @@ describe('multi-point linear', () => {
     expect(svg).not.toContain('marker-end') // n>2 arrows draw an explicit head
   })
 
+  it('draws a polyline path by default and a smooth (cubic) curve when edges=round', () => {
+    const pts: Array<[number, number]> = [[0, 0], [50, 0], [50, 50]]
+    // Default (sharp): straight segments → a line-to command, no cubic curve.
+    const sharp = renderElement(poly('a', pts, { edges: 'sharp' }))
+    expect(sharp).toMatch(/L50 0/)
+    expect(sharp).not.toContain('C')
+    // Curve mode (round): Catmull-Rom → cubic 'C' segments, the 3rd point bends it.
+    const curved = renderElement(poly('a', pts, { edges: 'round' }))
+    expect(curved).toContain('C')
+  })
+
   it('renders a two-point arrow as a <line> keeping the legacy marker', () => {
     const line: ShapeElement = { id: 'l', type: 'shape', kind: 'arrow', x: 0, y: 0, width: 100, height: 0, strokeWidth: 2 }
     const svg = renderElement(line)

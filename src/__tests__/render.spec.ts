@@ -103,6 +103,31 @@ describe('renderElement', () => {
     expect(svg).toContain('text-anchor="middle"')
   })
 
+  it('renders a plain image without a clip, and a rounded image clipped to a rounded rect', () => {
+    const base = { id: 'im1', type: 'image', src: 'x.png', x: 0, y: 0, width: 100, height: 60 } as const
+    // No radius → bare <image>, no clipPath.
+    expect(renderElement(base)).not.toContain('clip-path')
+    // With radius → clipped to a rounded rect carrying rx/ry.
+    const rounded = renderElement({ ...base, radius: 12 })
+    expect(rounded).toContain('clip-path="url(#mboard-round-im1)"')
+    expect(rounded).toContain('rx="12" ry="12"')
+  })
+
+  it('clamps image corner radius to a half-edge (square → circle)', () => {
+    // radius 999 on a 60×60 square clamps to 30 → a full circle.
+    const svg = renderElement({ id: 'im2', type: 'image', src: 'x.png', x: 0, y: 0, width: 60, height: 60, radius: 999 })
+    expect(svg).toContain('rx="30" ry="30"')
+  })
+
+  it('carries the corner radius onto a cropped image clip rect', () => {
+    const svg = renderElement({
+      id: 'im3', type: 'image', src: 'x.png', x: 0, y: 0, width: 80, height: 80,
+      crop: { x: 0.1, y: 0.1, width: 0.8, height: 0.8 }, radius: 10,
+    })
+    expect(svg).toContain('clip-path="url(#mboard-crop-im3)"')
+    expect(svg).toContain('rx="10" ry="10"')
+  })
+
   it('wraps an element with a safe link in an <a>, and drops unsafe schemes', () => {
     const base = { id: 'r9', type: 'shape', kind: 'rect', x: 0, y: 0, width: 10, height: 10, strokeWidth: 2 } as const
     expect(renderElement({ ...base, link: 'https://example.com' })).toContain(

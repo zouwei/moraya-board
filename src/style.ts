@@ -141,8 +141,11 @@ export function toolStyleProps(tool: string): StyleProp[] {
     case 'diamond':
       return ['color', 'fill', 'fillStyle', 'strokeWidth', 'strokeStyle', 'sloppiness', 'edges', 'opacity']
     case 'line':
+      // No arrowhead control — a line is an arrow without heads. `edges`
+      // doubles as the polyline↔curve (sharp↔round) toggle for multi-point lines.
+      return ['color', 'strokeWidth', 'strokeStyle', 'sloppiness', 'edges', 'elbow', 'opacity']
     case 'arrow':
-      return ['color', 'strokeWidth', 'strokeStyle', 'sloppiness', 'arrowhead', 'elbow', 'opacity']
+      return ['color', 'strokeWidth', 'strokeStyle', 'sloppiness', 'arrowhead', 'edges', 'elbow', 'opacity']
     case 'text':
       return ['color', 'fontFamily', 'fontSize', 'textAlign', 'opacity']
     case 'formula':
@@ -161,9 +164,13 @@ export function elementStyleProps(el: BoardElement): StyleProp[] {
     case 'stroke':
       return ['color', 'strokeWidth', 'opacity']
     case 'shape':
-      return el.kind === 'rect' || el.kind === 'ellipse' || el.kind === 'diamond'
-        ? ['color', 'fill', 'fillStyle', 'strokeWidth', 'strokeStyle', 'sloppiness', 'edges', 'opacity']
-        : ['color', 'strokeWidth', 'strokeStyle', 'sloppiness', 'arrowhead', 'elbow', 'opacity']
+      if (el.kind === 'rect' || el.kind === 'ellipse' || el.kind === 'diamond') {
+        return ['color', 'fill', 'fillStyle', 'strokeWidth', 'strokeStyle', 'sloppiness', 'edges', 'opacity']
+      }
+      // Line/arrow: `edges` = polyline↔curve; only arrows expose arrowheads.
+      return el.kind === 'arrow'
+        ? ['color', 'strokeWidth', 'strokeStyle', 'sloppiness', 'arrowhead', 'edges', 'elbow', 'opacity']
+        : ['color', 'strokeWidth', 'strokeStyle', 'sloppiness', 'edges', 'elbow', 'opacity']
     case 'text':
       return el.containerId
         ? ['color', 'fontFamily', 'fontSize', 'textAlign', 'verticalAlign', 'opacity']
@@ -219,10 +226,12 @@ export function applyStyle(el: BoardElement, style: Partial<ToolStyle>): BoardEl
     if (style.strokeStyle !== undefined) out.strokeStyle = style.strokeStyle
     if (style.sloppiness !== undefined) out.sloppiness = style.sloppiness
     if (style.edges !== undefined) out.edges = style.edges
-    if (style.arrowhead !== undefined && (out.kind === 'line' || out.kind === 'arrow')) {
+    // Arrowheads belong to arrows only — a `line` is a headless connector, so it
+    // must never inherit the shared style's default `arrowhead: 'arrow'`.
+    if (style.arrowhead !== undefined && out.kind === 'arrow') {
       out.endArrowhead = style.arrowhead
     }
-    if (style.startArrowhead !== undefined && (out.kind === 'line' || out.kind === 'arrow')) {
+    if (style.startArrowhead !== undefined && out.kind === 'arrow') {
       out.startArrowhead = style.startArrowhead
     }
     if (style.elbow !== undefined && (out.kind === 'line' || out.kind === 'arrow')) {

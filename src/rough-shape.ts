@@ -79,7 +79,11 @@ function drawable(el: ShapeElement) {
     case 'line':
     case 'arrow': {
       if (el.points && el.points.length > 2) {
-        return g.linearPath(el.points.map(([px, py]) => [x + px, y + py] as [number, number]), o)
+        const abs = el.points.map(([px, py]) => [x + px, y + py] as [number, number])
+        // `edges: 'round'` = a smooth hand-drawn curve through the vertices
+        // (the curvature follows each point's angle/distance to its neighbours);
+        // otherwise a straight-segment polyline.
+        return el.edges === 'round' ? g.curve(abs, o) : g.linearPath(abs, o)
       }
       return g.line(x, y, x + w, y + h, o)
     }

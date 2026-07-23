@@ -64,6 +64,14 @@ describe('toolStyleProps', () => {
     expect(toolStyleProps('line')).not.toContain('fill')
     expect(toolStyleProps('arrow')).not.toContain('fill')
   })
+  it('offers arrowheads for arrow but NOT for line', () => {
+    expect(toolStyleProps('arrow')).toContain('arrowhead')
+    expect(toolStyleProps('line')).not.toContain('arrowhead')
+  })
+  it('offers the polyline↔curve (edges) toggle to both line and arrow', () => {
+    expect(toolStyleProps('line')).toContain('edges')
+    expect(toolStyleProps('arrow')).toContain('edges')
+  })
   it('returns nothing for non-drawing tools', () => {
     expect(toolStyleProps('select')).toEqual([])
     expect(toolStyleProps('eraser')).toEqual([])
@@ -77,6 +85,13 @@ describe('elementStyleProps', () => {
   it('offers fill only on rect/ellipse shapes', () => {
     expect(elementStyleProps(shape({ kind: 'rect' }))).toContain('fill')
     expect(elementStyleProps(shape({ kind: 'line' }))).not.toContain('fill')
+  })
+  it('offers arrowheads when editing an arrow but not a line', () => {
+    expect(elementStyleProps(shape({ kind: 'arrow' }))).toContain('arrowhead')
+    expect(elementStyleProps(shape({ kind: 'line' }))).not.toContain('arrowhead')
+    // both still get the polyline↔curve toggle
+    expect(elementStyleProps(shape({ kind: 'line' }))).toContain('edges')
+    expect(elementStyleProps(shape({ kind: 'arrow' }))).toContain('edges')
   })
 })
 
@@ -104,6 +119,11 @@ describe('applyStyle', () => {
     const el = stroke()
     applyStyle(el, { color: '#123' })
     expect(el.color).toBeUndefined()
+  })
+  it('applies an arrowhead to an arrow but never to a line', () => {
+    // A line must stay headless even under the default `arrowhead: 'arrow'`.
+    expect((applyStyle(shape({ kind: 'line' }), { arrowhead: 'arrow' }) as ShapeElement).endArrowhead).toBeUndefined()
+    expect((applyStyle(shape({ kind: 'arrow' }), { arrowhead: 'arrow' }) as ShapeElement).endArrowhead).toBe('arrow')
   })
 })
 

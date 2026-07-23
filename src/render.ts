@@ -262,9 +262,13 @@ function renderImage(el: ImageElement): string {
   const rot = transformAttr(el, el.x + el.width / 2, el.y + el.height / 2)
   const alt = el.alt ? ` aria-label="${escapeXml(el.alt)}"` : ''
   const c = el.crop
+  // Rounded corners: clamp to a half-edge so a square at max radius = a circle.
+  const r = el.radius ? Math.max(0, Math.min(el.radius, Math.min(el.width, el.height) / 2)) : 0
+  const rxy = r > 0 ? ` rx="${round(r)}" ry="${round(r)}"` : ''
   if (c && c.width > 0 && c.height > 0) {
     // Draw the full source scaled so the crop region maps onto (x,y,w,h), then
-    // clip to (x,y,w,h). preserveAspectRatio="none" lets the crop fill the box.
+    // clip to (x,y,w,h) — the clip rect carries the corner radius too.
+    // preserveAspectRatio="none" lets the crop fill the box.
     const fullW = el.width / c.width
     const fullH = el.height / c.height
     const imgX = el.x - c.x * fullW
@@ -272,8 +276,18 @@ function renderImage(el: ImageElement): string {
     const clipId = `mboard-crop-${el.id}`
     return (
       `<g${alt}${rot}${opacityAttr(el)}>` +
-      `<clipPath id="${clipId}"><rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}"/></clipPath>` +
+      `<clipPath id="${clipId}"><rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}"${rxy}/></clipPath>` +
       `<image href="${escapeXml(el.src)}" x="${round(imgX)}" y="${round(imgY)}" width="${round(fullW)}" height="${round(fullH)}" preserveAspectRatio="none" clip-path="url(#${clipId})"/>` +
+      `</g>`
+    )
+  }
+  if (r > 0) {
+    // Uncropped but rounded — clip the image to a rounded rect of its own box.
+    const clipId = `mboard-round-${el.id}`
+    return (
+      `<g${alt}${rot}${opacityAttr(el)}>` +
+      `<clipPath id="${clipId}"><rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}"${rxy}/></clipPath>` +
+      `<image href="${escapeXml(el.src)}" x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" clip-path="url(#${clipId})"/>` +
       `</g>`
     )
   }
