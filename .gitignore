@@ -2,4 +2,11 @@ node_modules/
 dist/
 *.log
 .DS_Store
+
+# pnpm pack / npm pack tarballs (local build artifacts).
+# `pack/` is the canonical output dir — `pnpm pack:local` writes there, and
+# consumers (boardraw / poems) bridge to it during pre-publication local
+# iteration. The whole directory is ignored; the bare `*.tgz` line stays as a
+# safety net for stray tarballs.
+/pack/
 *.tgz

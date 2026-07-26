@@ -24,6 +24,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { execSync } from 'node:child_process';
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const root = resolve(__dirname, '..')
@@ -85,6 +86,20 @@ console.log(`  ✓ package.json\n`)
 
 console.log(`Version updated to ${next}.\n`)
 console.log(`To release (tag name MUST match — the workflow enforces it):`)
+// Draft the release commit message from the actual diff (Claude-assisted).
+// Separate script so bumping stays deterministic and offline-capable; skip
+// with `--no-notes`.
+if (!process.argv.includes('--no-notes')) {
+  try {
+    execSync(`node ${resolve(root, 'scripts/summarize-release.mjs')} ${next}`, {
+      cwd: root,
+      stdio: 'inherit',
+    });
+  } catch {
+    console.log('\n⚠ Release-note drafting failed; continuing.');
+  }
+}
+
 console.log(`  git add . && git commit -m "chore: release v${next}"`)
 console.log(`  git tag v${next}`)
 console.log(`  git push origin main --tags     # push tag → CI OIDC publish (normal path)`)

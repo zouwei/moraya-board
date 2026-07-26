@@ -66,11 +66,13 @@
   "license": "GPL-3.0-only",
   "scripts": {
     "build": "tsup",
+    "pack:local": "pnpm pack --pack-destination ./pack",
     "dev": "tsup --watch",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "version:bump": "node scripts/bump-version.mjs",
+    "release:notes": "node scripts/summarize-release.mjs",
     "prepublishOnly": "npm run build && npm run test"
   },
   "peerDependencies": {
